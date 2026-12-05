@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// A project: header with its tabs, then Overview, Board, Modules, or Labels.
 struct ProjectView: View {
     @Bindable var model: AppModel
     let project: Project
@@ -48,8 +47,6 @@ private struct ProjectHeader: View {
     }
 }
 
-/// The open tab's actions, on the right of the header: the board's layout, filters, display, and Add
-/// work item; New Module; Edit Labels; Edit Project. (The project menu is a right-click on its name.)
 private struct TabActions: View {
     @Bindable var model: AppModel
     let project: Project
@@ -88,7 +85,6 @@ private struct TabActions: View {
     }
 }
 
-/// The work items as a board or a list; their controls sit in the project header (`TabActions`).
 struct WorkItemsView: View {
     @Bindable var model: AppModel
     @AppStorage(SettingKey.workLayout) private var layout: WorkLayout = .kanban
@@ -101,7 +97,6 @@ struct WorkItemsView: View {
     }
 }
 
-/// Shows the module or label the work items are narrowed to, with a button to clear it.
 private struct ActiveScopeChips: View {
     let model: AppModel
 
@@ -204,7 +199,6 @@ struct DisplayMenu: View {
     }
 }
 
-/// The list layout: one section per lane, one row per work item.
 struct ListLayoutView: View {
     @Bindable var model: AppModel
     @AppStorage(SettingKey.doneWindow) private var doneWindow: DoneWindow = .month
@@ -253,7 +247,6 @@ struct WorkItemRow: View {
     let model: AppModel
     let task: TaskItem
     var showsProject = false
-    /// For narrow cards: only the project icon and the due date next to the title.
     var isCompact = false
 
     var body: some View {
@@ -350,7 +343,6 @@ struct ProgressBar: View {
     }
 }
 
-/// Done and total counts for a set of tasks.
 struct TaskProgress {
     let done: Int
     let total: Int
@@ -369,8 +361,6 @@ struct TaskProgress {
     }
 }
 
-/// The project's icon and name in the page breadcrumb. Rename (⌃⌘R, or a double-click) edits the name
-/// in place; Return saves, Escape cancels. The icon opens the icon popover.
 struct ProjectTitle: View {
     let model: AppModel
     let project: Project
@@ -426,7 +416,6 @@ struct ProjectTitle: View {
         )
     }
 
-    /// Saves each pick right away, so the sidebar and bottom bar update while the popover is open.
     private func saving(_ keyPath: WritableKeyPath<Project, String>) -> Binding<String> {
         Binding(
             get: { model.project(withID: project.id)?[keyPath: keyPath] ?? project[keyPath: keyPath] },

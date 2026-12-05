@@ -2,8 +2,6 @@ import AppKit
 import OpenBoardCore
 import SwiftUI
 
-/// Where lanes, cards, and landing placeholders sit, in the board's coordinate space. Read while a card
-/// is dragged and never observed, because it changes on every scroll.
 final class BoardGeometry {
     var lanes: [String: CGRect] = [:]
     var laneContents: [String: CGRect] = [:]
@@ -11,7 +9,6 @@ final class BoardGeometry {
     var placeholders: [String: CGRect] = [:]
 }
 
-/// The lifted card under the mouse. Kept apart from the model so a mouse move redraws only this card.
 @Observable
 final class DragPointer {
     var task: TaskItem?
@@ -19,7 +16,6 @@ final class DragPointer {
     var grabOffset: CGSize = .zero
     var location: CGPoint = .zero
     var isLifted = false
-    /// Where the card glides after the mouse comes up: its landing slot, or back home.
     var landing: CGPoint?
 
     var origin: CGPoint {
@@ -27,10 +23,6 @@ final class DragPointer {
     }
 }
 
-/// Drags cards with a plain gesture instead of system drag and drop. The card stays a live view the
-/// whole way, so on release it glides into the placeholder and hands over to the real card in the
-/// same frame. System drag and drop drops its drag image the moment the mouse comes up, and the card
-/// then reappears somewhere else, which reads as a jump.
 final class BoardDrag {
     let pointer = DragPointer()
     let geometry = BoardGeometry()
@@ -38,7 +30,6 @@ final class BoardDrag {
     var scrollBy: ((CGFloat) -> Void)?
     private var autoScroll: Task<Void, Never>?
 
-    /// A plain curve, not a spring: it ends exactly on time, so the real card takes over without a wait.
     private static let landingMotion = Animation.timingCurve(0.2, 0.9, 0.25, 1, duration: 0.17)
     private static let edgeZone: CGFloat = 64
     private static let maxScrollStep: CGFloat = 22
@@ -73,7 +64,6 @@ final class BoardDrag {
         }
     }
 
-    /// The gesture was cut short (the window lost focus, the card went away): put the card back.
     func abandon(_ task: TaskItem, model: AppModel) {
         guard pointer.task?.id == task.id, pointer.landing == nil else { return }
         model.dragging?.target = nil
@@ -119,7 +109,6 @@ final class BoardDrag {
         let placeholderHeight = DropPlaceholder.height(for: dragging.height)
         let y = location.y - content.minY
         var top: CGFloat = 0
-        // Measured against the layout on screen, placeholder included, or the slot would flip back and forth.
         for (index, task) in others.enumerated() {
             if index == currentSlot { top += placeholderHeight + spacing }
             let height = geometry.cards[task.id]?.height ?? 64
@@ -148,8 +137,6 @@ final class BoardDrag {
         }
     }
 
-    /// Moves the task at once, while the lifted card is still gliding, so the lanes reflow together with
-    /// the glide instead of after it. The real card sits invisible in its slot until the glide ends.
     private func land(_ taskID: String, in lane: Lane, at slot: Int, model: AppModel) {
         let others = otherCards(in: lane, without: taskID, model: model)
         let all = model.tasks(in: lane).filter { $0.id != taskID }
@@ -162,7 +149,6 @@ final class BoardDrag {
         }
     }
 
-    /// The real card takes the lifted card's place without animating.
     private func finishLanding(_ taskID: String, model: AppModel) {
         model.settle(taskID)
         model.endDrag()
@@ -214,7 +200,6 @@ final class BoardDrag {
     }
 }
 
-/// The card that follows the mouse, lifted a little, and settles flat as it lands.
 struct LiftedCard: View {
     let model: AppModel
     let pointer: DragPointer

@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The bar along the bottom: all projects on the left, the project icons in the middle, New Project on
-/// the right. Click an icon to slide to that project; drag icons to reorder projects. Settings is ⌘,.
 struct SpaceBar: View {
     let model: AppModel
 
@@ -29,7 +27,6 @@ struct SpaceBar: View {
     }
 }
 
-/// A bare icon at either end of the bar, like Arc's: no glass behind it, brighter under the pointer.
 private struct BarButton: View {
     let symbol: String
     let help: String
@@ -51,8 +48,6 @@ private struct BarButton: View {
     }
 }
 
-/// The project icons in one glass capsule. Up to four show; with more, they scroll inside it and the
-/// current one stays in view.
 private struct SpaceIcons: View {
     let model: AppModel
 
@@ -65,10 +60,8 @@ private struct SpaceIcons: View {
         Group {
             if scrolls {
                 ScrollViewReader { proxy in
-                    // Lazy, so dozens of projects build only the icons in view.
                     ScrollView(.horizontal) { LazyHStack(spacing: Self.spacing) { iconList }.scrollTargetLayout() }
                         .scrollIndicators(.never)
-                        // Whole icons only, never a half one at either edge.
                         .scrollTargetBehavior(.viewAligned)
                         .frame(width: Self.width(of: Self.visibleCount), height: Self.iconSize)
                         .onAppear { scroll(proxy, animated: false) }
@@ -94,8 +87,6 @@ private struct SpaceIcons: View {
         Double(count) * iconSize + Double(max(count - 1, 0)) * spacing
     }
 
-    /// Brings the current project's icon into view, second from the left where it can be, so the icons
-    /// on both sides of it show too.
     private func scroll(_ proxy: ScrollViewProxy, animated: Bool) {
         let ids = model.projects.map(\.id)
         guard let current = model.spaceID.flatMap(ids.firstIndex(of:)) else { return }
@@ -115,7 +106,6 @@ private struct SpaceIcon: View {
         model.projectDraft == nil && model.spaceID == project.id
     }
 
-    /// The icon shows for the current project and under the pointer; the rest are dots.
     private var showsIcon: Bool {
         !project.icon.isEmpty && (isCurrent || isHovered || isTargeted)
     }
@@ -124,8 +114,6 @@ private struct SpaceIcon: View {
         Button {
             model.pager.show(project.id, model: model)
         } label: {
-            // Like Arc: the current project shows its icon (a larger dot without one), the others are
-            // small dim dots that turn into their icon under the pointer. Nothing behind them.
             Group {
                 if showsIcon {
                     ProjectGlyph(icon: project.icon, size: 13)
@@ -158,7 +146,6 @@ private struct SpaceIcon: View {
     }
 }
 
-/// A project icon being dragged to a new place in the bar.
 private struct ProjectDrag: Codable, Transferable {
     let id: String
 

@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Across all projects: what is overdue, what is due this week, what is in progress, and each project's progress.
 struct HomeView: View {
     let model: AppModel
 

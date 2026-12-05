@@ -3,8 +3,6 @@ import SwiftUI
 
 struct AppCommands: Commands {
     let model: AppModel?
-    // SwiftUI re-reads these when AppKit updates the menus, which it does before matching a key
-    // press, so they are current whenever a shortcut fires.
 
     private var selectedTask: TaskItem? {
         model?.selectedTask
@@ -152,7 +150,6 @@ struct AppCommands: Commands {
         }
     }
 
-    /// Runs `action` on the project the sidebar shows.
     private func withSpace(_ action: (AppModel, Project) -> Void) {
         if let model, let project = model.spaceProject { action(model, project) }
     }

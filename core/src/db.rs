@@ -39,9 +39,6 @@ const TASK_COLUMNS: &str = "t.id, t.project_id, t.lane_id, t.title, t.notes, t.s
      t.kind, t.cycle_id, t.module_id, t.archived_at";
 
 pub(crate) fn prepare(conn: &Connection) -> Result<(), CoreError> {
-    // The app and the `openboard` command can write at once; wait for the other instead of failing.
-    // A 512 KB page cache instead of SQLite's 2 MB: a store is small, and the system's file cache
-    // holds the rest.
     conn.execute_batch(
         "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -512;",
     )?;
@@ -91,7 +88,6 @@ fn create_projects_and_tasks(conn: &Connection) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// SQLite cannot change a CHECK constraint in place, so the task table is rebuilt with `lane_id`.
 fn add_lanes(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         r"
@@ -141,9 +137,6 @@ fn add_lanes(conn: &Connection) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Adds project keys, icons, colors, per-project task numbers, labels, and the five
-/// priorities. The task table is rebuilt once more, this time without CHECK constraints on enums:
-/// Rust already rejects unknown values, and future enum cases then need no table rebuild.
 fn add_keys_numbers_and_labels(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         r"
@@ -241,8 +234,6 @@ fn add_kinds_cycles_and_modules(conn: &Connection) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Adds the window theme of a project: gradient colors (comma separated), light or dark mode,
-/// intensity, and grain.
 fn add_project_themes(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         r"
@@ -255,13 +246,11 @@ fn add_project_themes(conn: &Connection) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Archived tasks leave the board but stay in the store, ready to restore.
 fn add_task_archive(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch("ALTER TABLE task ADD COLUMN archived_at INTEGER;")?;
     Ok(())
 }
 
-/// Each task keeps a list of its changes.
 fn add_task_history(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         r"
@@ -287,7 +276,6 @@ pub(crate) fn record_change(conn: &Connection, change: &TaskChange) -> Result<()
     Ok(())
 }
 
-/// The task's most recent change: its row number, time, field, and old value.
 pub(crate) fn latest_change(conn: &Connection, task_id: &str) -> Result<Option<(i64, i64, String, String)>, CoreError> {
     let mut statement = conn.prepare_cached(
         "SELECT seq, at, field, old_value FROM task_change WHERE task_id = ?1 ORDER BY at DESC, seq DESC LIMIT 1",
@@ -299,7 +287,6 @@ pub(crate) fn latest_change(conn: &Connection, task_id: &str) -> Result<Option<(
     })
 }
 
-/// Gives an existing change a new value and time.
 pub(crate) fn extend_change(conn: &Connection, seq: i64, new_value: &str, at: i64) -> Result<(), CoreError> {
     conn.prepare_cached("UPDATE task_change SET new_value = ?2, at = ?3 WHERE seq = ?1")?
         .execute(params![seq, new_value, at])?;
@@ -311,7 +298,6 @@ pub(crate) fn delete_change(conn: &Connection, seq: i64) -> Result<(), CoreError
     Ok(())
 }
 
-/// A task's changes, newest first; `None` gives every task's, oldest first, for export.
 pub(crate) fn task_changes(conn: &Connection, task_id: Option<&str>) -> Result<Vec<TaskChange>, CoreError> {
     let order = if task_id.is_some() { "DESC" } else { "ASC" };
     let sql = format!(
@@ -333,7 +319,6 @@ pub(crate) fn task_changes(conn: &Connection, task_id: Option<&str>) -> Result<V
     Ok(changes)
 }
 
-/// Sidebar pins. One column per kind of item, so deleting the item deletes its pin.
 fn add_pins(conn: &Connection) -> Result<(), CoreError> {
     conn.execute_batch(
         r"
@@ -414,7 +399,6 @@ pub(crate) fn set_pin_order(conn: &Connection, ordered_ids: &[String]) -> Result
     Ok(())
 }
 
-/// The project a task, cycle, or module belongs to.
 pub(crate) fn project_of_item(conn: &Connection, kind: PinKind, item_id: &str) -> Result<String, CoreError> {
     Ok(match kind {
         PinKind::Task => task(conn, item_id)?.project_id,
@@ -648,7 +632,6 @@ pub(crate) fn project_count(conn: &Connection) -> Result<usize, CoreError> {
     Ok(conn.query_row("SELECT COUNT(*) FROM project", [], |row| row.get::<_, i64>(0))? as usize)
 }
 
-/// `base`, or `base` with a number when another project already uses it.
 pub(crate) fn unique_key(conn: &Connection, base: &str, project_id: &str) -> Result<String, CoreError> {
     if !key_is_taken(conn, base, project_id)? {
         return Ok(base.to_string());
@@ -670,7 +653,6 @@ pub(crate) fn key_is_taken(conn: &Connection, key: &str, project_id: &str) -> Re
         .is_some())
 }
 
-/// Hands out the project's next task number and advances the counter.
 pub(crate) fn take_task_number(conn: &Connection, project_id: &str) -> Result<i64, CoreError> {
     let number: i64 =
         conn.query_row("SELECT next_number FROM project WHERE id = ?1", [project_id], |row| row.get(0))?;
@@ -678,7 +660,6 @@ pub(crate) fn take_task_number(conn: &Connection, project_id: &str) -> Result<i6
     Ok(number)
 }
 
-/// Keeps the counter above every number in use, for example after an import.
 pub(crate) fn sync_next_number(conn: &Connection, project_id: &str) -> Result<(), CoreError> {
     conn.execute(
         "UPDATE project SET next_number = MAX(next_number,
@@ -817,7 +798,6 @@ pub(crate) fn tasks_in_project(conn: &Connection, project_id: &str) -> Result<Ve
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The project's archived tasks, most recently archived first.
 pub(crate) fn archived_tasks_in_project(conn: &Connection, project_id: &str) -> Result<Vec<TaskItem>, CoreError> {
     let sql = format!(
         "SELECT {TASK_COLUMNS} FROM task t WHERE t.project_id = ?1 AND t.archived_at IS NOT NULL ORDER BY t.archived_at DESC"

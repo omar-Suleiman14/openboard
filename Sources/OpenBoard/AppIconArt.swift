@@ -1,10 +1,6 @@
 import SwiftUI
 
-// Shared by the app and tools/make_icon.swift, so it imports SwiftUI only.
-// The glyphs are drawn shapes, not SF Symbols: Apple's license does not allow symbols in app icons.
 
-/// The icon's look, chosen in Settings › Icon: a white tile with black art, or the reverse. It doesn't
-/// follow the system's light or dark mode.
 enum AppIconLook: String, CaseIterable, Identifiable {
     case light, dark
 
@@ -42,13 +38,9 @@ enum AppIconStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// A full-bleed icon tile in black and white: a white tile with a black mark in light mode,
-/// inverted in dark mode.
 struct AppIconTile: View {
     let style: AppIconStyle
     let isDark: Bool
-    /// The thin outline that sets a light tile off a light background. The bundle's icon goes without:
-    /// macOS 26 boxes an icon with a line along its edge.
     var hasEdge = true
 
     var body: some View {
@@ -77,7 +69,6 @@ struct AppIconTile: View {
     }
 }
 
-/// The mark alone, drawn in a 100 × 100 grid.
 struct AppIconGlyph: View {
     let style: AppIconStyle
     let color: Color
@@ -163,7 +154,6 @@ struct AppIconGlyph: View {
     }
 }
 
-/// The tile placed on macOS's icon grid: an 824-point tile with a soft shadow on a 1024-point canvas.
 struct AppIconCanvas: View {
     let style: AppIconStyle
     let isDark: Bool
@@ -180,9 +170,6 @@ struct AppIconCanvas: View {
     }
 }
 
-/// The icon for the app bundle's .icns: the tile on Apple's 824-in-1024 grid, no shadow or outline. macOS 26
-/// shows such an icon as it is; with a shadow outside the tile (as `AppIconCanvas` has, for the Dock icon
-/// set at run time) it puts the icon in a gray box.
 struct AppIconBundleArt: View {
     let style: AppIconStyle
     let isDark: Bool

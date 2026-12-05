@@ -1,16 +1,11 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The sidebar works like Arc's: Home stays pinned on top, the middle shows one project at a time
-/// (its sections, pins, modules, and labels), and the project icons along the bottom switch between them.
-/// A two-finger swipe in the sidebar slides to the next or previous project, and the theme color
-/// blends from one project to the other under the fingers.
 struct SidebarView: View {
     @Bindable var model: AppModel
     @AppStorage(SettingKey.themeTint) private var tint: ThemeTint = .window
     @Environment(\.colorScheme) private var systemScheme
 
-    /// A project's light or dark mode, once its page leads.
     private var forcedScheme: ColorScheme? {
         model.spaceScheme(tint: tint)
     }
@@ -30,8 +25,6 @@ struct SidebarView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // The title bar row: traffic lights, then the sidebar button, on the lights' center line
-            // (a title bar is 28 pt tall and the lights sit in its middle). Drags the window.
             HStack(spacing: 6) {
                 Color.clear.frame(width: Sidebar.trafficLightsWidth - 24)
                 SidebarToggle(model: model)
@@ -45,7 +38,6 @@ struct SidebarView: View {
             .padding(.bottom, 2)
             SearchButton { model.isSearching = true }
                 .focusEffectDisabled()
-                // The header is inset 16 points, the rows 10: reach out to the rows' edges.
                 .padding(.horizontal, -6)
         }
         .padding(.horizontal, 16)
@@ -55,14 +47,12 @@ struct SidebarView: View {
 }
 
 extension AppModel {
-    /// The light or dark mode of the project whose page leads the sidebar; `nil` follows the system.
     func spaceScheme(tint: ThemeTint) -> ColorScheme? {
         guard tint != .off else { return nil }
         let id = pager.leadingID ?? pager.currentID(model: self)
         return SpaceTheme(id.flatMap(project(withID:))).colorScheme
     }
 
-    /// The page frame setting, for the menu (views read it with `@AppStorage`).
     var showsPageFrame: Bool {
         get { defaults.bool(forKey: SettingKey.pageFrame) }
         set { defaults.set(newValue, forKey: SettingKey.pageFrame) }
@@ -73,8 +63,6 @@ extension AppModel {
     }
 }
 
-/// The theme of the current project blended toward the neighbor. Its own view, so a scroll event
-/// redraws only this and the pages.
 struct PagerBackground: View {
     let model: AppModel
     let isWash: Bool
@@ -90,7 +78,6 @@ struct PagerBackground: View {
     }
 }
 
-/// The current project's page, and its neighbor while one slides in.
 private struct PagerPages: View {
     let model: AppModel
 
@@ -98,7 +85,6 @@ private struct PagerPages: View {
         let pager = model.pager
         GeometryReader { geometry in
             ZStack(alignment: .top) {
-                // Both pages move as one strip, so they can never drift apart mid-animation.
                 ZStack(alignment: .top) {
                     ForEach(visiblePages, id: \.id) { page in
                         Group {
@@ -147,7 +133,6 @@ private struct PagerPages: View {
     }
 }
 
-/// One project's sidebar page: its tabs, pins, modules, and labels.
 private struct SpacePage: View {
     let model: AppModel
     let project: Project
@@ -170,7 +155,6 @@ private struct SpacePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
-                // The project's name lives in the page breadcrumb; this anchors the theme editor beside the sidebar.
                 Color.clear
                     .frame(height: 1)
                     .appKitPopover(isPresented: isEditingTheme, arrowEdge: .trailing) {
@@ -252,20 +236,15 @@ private struct SpacePage: View {
     }
 }
 
-/// A sidebar line with an icon, a title, and an optional trailing detail. The open one sits on a pill.
 struct SidebarRow: View {
     let title: String
     let symbol: String
     var detail: String?
-    /// Colors the icon, for labels.
     var tint: Color?
     let isSelected: Bool
     let action: () -> Void
     @ViewState private var isHovered = false
 
-    /// A tap target with a button's accessibility, not a `Button`: a button brings its own keyboard
-    /// focus view and focus ring, about 80 KB a row, and the sidebar rebuilds its rows on every
-    /// project switch. (⌘1 to ⌘4 and the Go menu reach the same places from the keyboard.)
     var body: some View {
         label
             .onTapGesture(perform: action)
@@ -293,7 +272,6 @@ struct SidebarRow: View {
         .padding(.horizontal, 8)
         .frame(height: 28)
         .background {
-            // The selected row sits on glass, like the sidebar's other controls.
             if isSelected {
                 Color.clear.liquidGlass(in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             } else {
@@ -309,7 +287,6 @@ struct SearchButton: View {
 
     var body: some View {
         Button(action: action) {
-            // The same shape as the selected sidebar row, so the two line up.
             let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")

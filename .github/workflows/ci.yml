@@ -1,6 +1,3 @@
-# Checks the Rust core's formatting and lints and runs its tests on every push and pull request. The core holds all
-# the rules, so this catches most mistakes; it runs on Linux because it's fast
-# and free. The app itself is built by the release workflow on a Mac.
 name: CI
 
 on:

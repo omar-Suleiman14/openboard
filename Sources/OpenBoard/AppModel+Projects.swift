@@ -2,11 +2,8 @@ import Foundation
 import OpenBoardCore
 import SwiftUI
 
-/// Projects, their labels, modules, and lanes.
 extension AppModel {
-    // MARK: Projects
 
-    /// Slides the sidebar to the New Project page (⇧⌘N, the + button, or a swipe past the last project).
     func beginNewProject() {
         isSidebarVisible = true
         guard projectDraft == nil else {
@@ -28,8 +25,6 @@ extension AppModel {
         draftKeyEdited = false
     }
 
-    /// Called when a slide comes to rest on a page: opens that project, or the New Project form.
-    /// Leaving the form cancels it.
     func landPager(on id: String) {
         if id == SpacePager.draftID {
             if projectDraft == nil { startProjectDraft() }
@@ -42,7 +37,6 @@ extension AppModel {
         if destination != .project(id) { destination = .project(id) }
     }
 
-    /// The key the New Project page will use: the typed one, or a free one made from the name.
     var draftKey: String {
         guard let draft = projectDraft else { return "" }
         if draftKeyEdited { return draft.key.uppercased() }
@@ -65,7 +59,6 @@ extension AppModel {
         projectTab = .overview
     }
 
-    /// Slides back to the project the sidebar showed before; the form closes without saving.
     func cancelNewProject() {
         guard projectDraft != nil else { return }
         themeEditorProjectID = nil
@@ -81,7 +74,6 @@ extension AppModel {
         reload()
     }
 
-    /// Returns `false` and shows the error when the store rejects the change, for example a key in use.
     @discardableResult
     func updateProject(_ project: Project) -> Bool {
         let saved = attempt { try store.updateProject(project: project) } != nil
@@ -89,13 +81,11 @@ extension AppModel {
         return saved
     }
 
-    /// Opens the theme editor beside the sidebar, sliding to the project first if it isn't showing.
     func editTheme(of project: Project) {
         bringForward(project)
         themeEditorProjectID = project.id
     }
 
-    /// Shows theme edits right away without saving them, so the sidebar and window follow the editor.
     func previewTheme(_ project: Project) {
         if project.id == SpacePager.draftID, var draft = projectDraft {
             draft.themeColors = project.themeColors
@@ -108,19 +98,16 @@ extension AppModel {
         replaceLocally(project)
     }
 
-    /// Saves the previewed theme of a project.
     func saveTheme(of projectID: String) {
         guard projectID != SpacePager.draftID, let project = project(withID: projectID) else { return }
         updateProject(project)
     }
 
-    /// Moves a project to `index` in the sidebar order.
     func moveProject(_ projectID: String, to index: Int) {
         guard let moved = attempt({ try store.moveProject(id: projectID, index: UInt32(max(0, index))) }) else { return }
         replaceProjectsLocally(moved)
     }
 
-    /// Every project, archived ones last, for Manage Projects.
     func allProjects() -> [Project] {
         attempt { try store.projects(includeArchived: true) } ?? []
     }
@@ -130,7 +117,6 @@ extension AppModel {
         reload()
     }
 
-    /// Slides the sidebar to `project` if it isn't showing, for actions that open beside its page.
     func bringForward(_ project: Project) {
         isSidebarVisible = true
         if projectDraft != nil || spaceID != project.id || destination != .project(project.id) {
@@ -168,7 +154,6 @@ extension AppModel {
         reload()
     }
 
-    // MARK: Labels
 
     func createLabel(named name: String, color: String, in project: Project) {
         attempt { try store.createLabel(projectId: project.id, name: name, color: color) }
@@ -192,7 +177,6 @@ extension AppModel {
         reloadTasks()
     }
 
-    // MARK: Modules
 
     @discardableResult
     func saveModule(_ module: Module, isNew: Bool) -> Bool {
@@ -209,7 +193,6 @@ extension AppModel {
         reloadPins()
     }
 
-    // MARK: Lanes
 
     func createLane(named name: String) {
         guard let project = selectedProject,
@@ -241,7 +224,6 @@ extension AppModel {
         reloadTasks()
     }
 
-    /// Where a deleted lane's tasks go: the lane to its left, else to its right, else the backlog.
     func laneReceivingTasks(from lane: Lane) -> Lane? {
         let board = boardLanes
         guard let index = board.firstIndex(where: { $0.id == lane.id }) else { return nil }

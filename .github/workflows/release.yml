@@ -1,17 +1,8 @@
-# Push a tag like v0.2.0 and this builds the app on a Mac, attaches the DMG to
-# a GitHub release with notes written from the merged pull requests, and
-# redeploys the site so it shows the new version.
-#
-#   git tag v0.2.0 && git push origin v0.2.0
-#
-# The DMG is attached twice: OpenBoard-0.2.0.dmg, and OpenBoard.dmg, which the
-# site's download links point at through releases/latest, so they never change.
 name: Release
 
 on:
   push:
     tags: ["v*"]
-  # Run it by hand from the Actions tab: Run workflow, then pick the tag under "Use workflow from".
   workflow_dispatch:
 
 permissions:
@@ -24,8 +15,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      # The runner's default Xcode can be older than the one the app is written against, and an older
-      # Swift compiler crashed building it (signal 11). Use the newest Xcode the image has.
       - name: Use the newest Xcode
         run: |
           xcode=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)

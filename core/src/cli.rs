@@ -1,7 +1,3 @@
-//! The `openboard` command: read and change OpenBoard work items from a shell or an agent.
-//! The app ships it as a link to its own executable, which calls [`run`] when started under that
-//! name; `src/bin/openboard.rs` is the same command for `cargo run` and tests.
-
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
@@ -10,7 +6,6 @@ use serde_json::Value;
 use crate::ProjectStore;
 use crate::agent::{self, Command};
 
-/// Runs one command line (the arguments after the program name) and returns its exit status.
 pub fn run(mut args: Vec<String>) -> i32 {
     let store_path = take_store_option(&mut args)
         .or_else(|| std::env::var("OPENBOARD_STORE").ok().filter(|path| !path.is_empty()))
@@ -28,7 +23,6 @@ pub fn run(mut args: Vec<String>) -> i32 {
         Command::Refused(message) => return fail(&message),
         _ => {}
     }
-    // The app creates the store; an agent pointed at a missing file is most likely a typo.
     if !std::path::Path::new(&store_path).exists() {
         return fail(&format!("No OpenBoard data at {store_path}. Open the app once, or pass --store <path>."));
     }
@@ -49,7 +43,6 @@ pub fn run(mut args: Vec<String>) -> i32 {
     }
 }
 
-/// MCP over stdio: one JSON-RPC message per line in, one per line out.
 fn serve_mcp(store: &std::sync::Arc<ProjectStore>) -> i32 {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
@@ -82,14 +75,10 @@ fn take_store_option(args: &mut Vec<String>) -> Option<String> {
 
 fn default_store() -> String {
     let path = default_store_path();
-    // Data kept under the app's previous name comes along the first time.
     let _ = crate::previous::adopt_data(&path);
     path.to_string_lossy().into_owned()
 }
 
-/// Where the app keeps its data on this platform, and so where the command looks by default:
-/// `~/Library/Application Support/OpenBoard` on macOS, `%APPDATA%\OpenBoard` on Windows, and the XDG
-/// data folder elsewhere.
 pub fn default_store_path() -> PathBuf {
     data_folder().join("OpenBoard").join("OpenBoard.sqlite")
 }

@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 
 extension View {
-    /// Like SwiftUI's `popover(isPresented:arrowEdge:content:)`, but an AppKit `NSPopover` that lets go of
-    /// its content when it closes. SwiftUI's keeps every popover it ever showed alive (window, views, and
-    /// state, 1 to 3 MB each), so opening one again and again slowly filled memory.
     func appKitPopover(
         isPresented: Binding<Bool>, arrowEdge: Edge = .top, @ViewBuilder content: @escaping () -> some View
     ) -> some View {
@@ -28,7 +25,6 @@ private struct PopoverAnchor<Content: View>: NSViewRepresentable {
             if let hosting = coordinator.popover?.contentViewController as? NSHostingController<AnyView> {
                 hosting.rootView = root
             } else {
-                // Once the anchor is laid out and in the window.
                 DispatchQueue.main.async { coordinator.show(root, from: view, edge: edge.rectEdge) }
             }
         } else {
@@ -40,14 +36,11 @@ private struct PopoverAnchor<Content: View>: NSViewRepresentable {
         coordinator.popover?.close()
     }
 
-    /// The popover's content with what the main window's content gets from the app.
     private var root: AnyView {
         AnyView(content().modifier(Themed()).defaultAppStorage(Launch.defaults))
     }
 }
 
-/// Owns the open popover for `PopoverAnchor`. Kept outside the generic view: nested in it, Swift 6.3's
-/// optimizer crashed on its deinit (signal 11 in EarlyPerfInliner), which broke the release build.
 private final class PopoverCoordinator: NSObject, NSPopoverDelegate {
     var popover: NSPopover?
     var close: () -> Void = {}
@@ -74,7 +67,6 @@ private final class PopoverCoordinator: NSObject, NSPopoverDelegate {
 }
 
 private extension Edge {
-    /// The anchor's side the popover opens on (AppKit views count y from the bottom).
     var rectEdge: NSRectEdge {
         switch self {
         case .top: .maxY

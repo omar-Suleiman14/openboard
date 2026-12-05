@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The selected work item, in a panel on the right that sits on the window's themed background like the
-/// sidebar, with its parts on Liquid Glass. Details edits the task; History lists every change.
 struct TaskPanel: View {
     let model: AppModel
     let task: TaskItem
@@ -50,8 +48,6 @@ struct TaskPanel: View {
             .padding(.top, 12)
             switch tab {
             case .details:
-                // Kept across selections, not rebuilt per task: SwiftUI leaves a few observers behind
-                // each time a text field or scroll view joins the window.
                 TaskDetailView(model: model, task: task)
             case .history:
                 TaskHistoryView(model: model, task: task)
@@ -68,9 +64,7 @@ struct TaskDetailView: View {
     let model: AppModel
     let task: TaskItem
     @ViewState private var draft: TaskItem
-    /// Title and notes save when you pause, press Return, click ✓, or leave the field, not per key.
     @ViewState private var pendingTextSave: Task<Void, Never>?
-    /// How long typing must pause before the title or notes save on their own.
     private static let typingPause = Duration.seconds(2)
 
     init(model: AppModel, task: TaskItem) {
@@ -170,7 +164,6 @@ struct TaskDetailView: View {
                             if draft.notes != task.notes { SaveTextButton(action: saveText) }
                         }
                         .frame(minHeight: 24)
-                        // Live Preview: the line being edited shows its Markdown, the rest shows formatted.
                         MarkdownEditor(text: $draft.notes, placeholder: "Add notes…") { isFocused in
                             if !isFocused { saveText() }
                         }
@@ -199,7 +192,6 @@ struct TaskDetailView: View {
             .id(Self.top)
         }
         .scrollIndicators(.never)
-        // Menus, switches, and dates save at once (with any typing so far); typing saves after a pause.
         .onChange(of: draft) {
             var others = draft
             others.title = task.title
@@ -207,12 +199,9 @@ struct TaskDetailView: View {
             if others != task { saveText() } else { saveTextAfterPause() }
         }
         .onDisappear(perform: saveText)
-        // Edits from elsewhere (the board, an agent) show here. Words typed but not saved yet stay.
         .onChange(of: task) { old, new in
-            // Another work item selected: save this one's typing, then show the new one.
             if old.id != new.id {
                 saveText()
-                // Stop editing the title, so typing doesn't carry on into the next item's.
                 if let window = NSApp.keyWindow, (window.firstResponder as? NSTextView)?.isFieldEditor == true {
                     window.makeFirstResponder(nil)
                 }
@@ -226,7 +215,6 @@ struct TaskDetailView: View {
         }
     }
 
-    /// The store trims titles, so a trailing space being typed isn't an unsaved change.
     private var isTitleUnsaved: Bool {
         draft.title.trimmingCharacters(in: .whitespacesAndNewlines) != task.title
     }
@@ -316,7 +304,6 @@ struct TaskDetailView: View {
     }
 }
 
-/// Every change to the task, newest first: what changed, from what, to what, and when.
 struct TaskHistoryView: View {
     let model: AppModel
     let task: TaskItem
@@ -411,7 +398,6 @@ private struct ChangeRow: View {
     }
 }
 
-/// A rounded Liquid Glass group, like the sidebar's controls.
 struct GlassGroup<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -422,9 +408,6 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
-/// Details and History as a glass track with a sliding selection, like the sidebar's glass controls.
-/// A menu picker drawn as a glass capsule showing the current value. The options are a regular picker
-/// inside the menu, so they keep their checkmarks and keyboard handling.
 private struct GlassPicker<Value: Hashable, Options: View, Current: View>: View {
     let title: String
     @Binding var selection: Value
@@ -460,7 +443,6 @@ private struct GlassPicker<Value: Hashable, Options: View, Current: View>: View 
     }
 }
 
-/// ✓ beside a title or notes with unsaved typing.
 private struct SaveTextButton: View {
     let action: () -> Void
 
@@ -476,7 +458,6 @@ private struct SaveTextButton: View {
     }
 }
 
-/// A property line in the task panel: icon and name on the left, its control on the right.
 private struct PropertyRow<Control: View>: View {
     let title: String
     let symbol: String

@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The New Project form, as a sidebar page after the last project (like Arc's "Create a Space"). The
-/// tile, theme, and task id preview follow every change; nothing is saved until Create.
 struct NewProjectPage: View {
     @Bindable var model: AppModel
     @ViewState private var isPickingIcon = false
@@ -95,14 +93,12 @@ struct NewProjectPage: View {
             .scrollIndicators(.never)
             .onExitCommand { model.cancelNewProject() }
             .task {
-                // Focus once the page is in the window; setting it during the first layout can be lost.
                 try? await Task.sleep(for: .milliseconds(80))
                 isNameFocused = true
             }
         }
     }
 
-    /// A field of the draft. `shown` stands in while the form slides away after the draft is gone.
     private func field<Value>(_ keyPath: WritableKeyPath<Project, Value>, _ shown: Project) -> Binding<Value> {
         Binding(
             get: { (model.projectDraft ?? shown)[keyPath: keyPath] },
@@ -110,7 +106,6 @@ struct NewProjectPage: View {
         )
     }
 
-    /// Empty follows the name; anything typed is kept as the key.
     private var keyField: Binding<String> {
         Binding(
             get: { model.draftKeyEdited ? (model.projectDraft?.key ?? "") : "" },
@@ -135,8 +130,6 @@ struct NewProjectPage: View {
     }
 }
 
-/// The icon grid (SF Symbols or emoji) and color swatches for a project.
-/// The page past the last project: a "+" to start a new one. A swipe that lands here opens the form.
 struct PlusPage: View {
     let model: AppModel
 
@@ -166,7 +159,6 @@ struct PlusPage: View {
 }
 
 private extension View {
-    /// A plain text field on a glass capsule, like the controls around it.
     func glassField() -> some View {
         textFieldStyle(.plain)
             .padding(.horizontal, 12)

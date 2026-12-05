@@ -1,23 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Notes and descriptions are Markdown, edited the way Obsidian's Live Preview does it: the line with
-/// the caret shows its Markdown characters, every other line (and every line once the editor loses
-/// focus) shows formatted, with the characters hidden.
-///
-/// Covered: `#` headings, `-`/`*`/`+` bullets, numbered lists, `- [ ]` and `- [x]` checklists, `>`
-/// quotes, fenced code, `---` rules, and inline **bold**, *italic*, `code`, ~~strikethrough~~, and
-/// [links](https://example.com). ⌘B and ⌘I wrap the selection in bold or italic markers.
 struct MarkdownEditor: NSViewRepresentable {
     @Binding var text: String
     var placeholder = ""
-    /// Called when the editor gains (true) or loses (false) the keyboard.
     var onFocusChange: (Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        // TextKit 1, for the layout manager delegate that hides Markdown characters.
         let storage = NSTextStorage()
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
@@ -55,7 +46,6 @@ struct MarkdownEditor: NSViewRepresentable {
         return scroll
     }
 
-    /// As tall as its text, so a note grows instead of scrolling inside its box (a `frame` can still cap it).
     func sizeThatFits(_ proposal: ProposedViewSize, nsView scroll: NSScrollView, context: Context) -> CGSize? {
         guard let view = scroll.documentView as? NSTextView, let layout = view.layoutManager, let container = view.textContainer,
               let width = proposal.width, width > 0
@@ -72,7 +62,6 @@ struct MarkdownEditor: NSViewRepresentable {
         view.placeholder = placeholder
         if view.string != text {
             let selection = view.selectedRanges
-            // New text from outside (another work item, an agent): the old undo steps no longer fit it.
             view.undoManager?.removeAllActions(withTarget: view)
             if let storage = view.textStorage { view.undoManager?.removeAllActions(withTarget: storage) }
             view.string = text
@@ -85,7 +74,6 @@ struct MarkdownEditor: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate, NSLayoutManagerDelegate {
         var parent: MarkdownEditor
         weak var view: MarkdownTextView?
-        /// The paragraphs shown as raw Markdown: those under the selection while the editor is focused.
         private var activeRange: NSRange?
 
         init(_ parent: MarkdownEditor) { self.parent = parent }
@@ -124,8 +112,6 @@ struct MarkdownEditor: NSViewRepresentable {
             view.needsDisplay = true
         }
 
-        // Hides the Markdown characters marked by the styler, and draws a bullet or a box in place
-        // of a list marker.
         func layoutManager(
             _ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
             properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>,
@@ -194,7 +180,6 @@ final class MarkdownTextView: NSTextView {
         return true
     }
 
-    /// Wraps the selection in `marker`, or puts the caret between a new pair.
     private func wrapSelection(in marker: String) {
         let range = selectedRange()
         let selected = (string as NSString).substring(with: range)
@@ -203,7 +188,6 @@ final class MarkdownTextView: NSTextView {
         setSelectedRange(NSRange(location: range.location + markerLength, length: (selected as NSString).length))
     }
 
-    /// The code blocks on screen: their panels and the code a copy button copies.
     private var codeBlocks: [(panel: NSRect, code: String)] = []
     private var copiedBlock: Int?
 
@@ -211,13 +195,11 @@ final class MarkdownTextView: NSTextView {
         NSRect(x: panel.maxX - 28, y: panel.minY + 6, width: 20, height: 20)
     }
 
-    /// Each code block is one rounded panel across the editor's width, behind its text.
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         codeBlocks = []
         guard let layout = layoutManager, let container = textContainer, let storage = textStorage, storage.length > 0 else { return }
         let text = storage.string as NSString
-        // A block's lines are separate runs (the newlines between them carry no attribute): join them.
         var ranges: [(block: Int, range: NSRange)] = []
         storage.enumerateAttribute(.markdownCodeBlock, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
             guard let block = value as? Int else { return }
@@ -233,14 +215,12 @@ final class MarkdownTextView: NSTextView {
             panel.origin.x = 0
             panel.size.width = container.size.width
             panel = panel.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y).insetBy(dx: 0, dy: -3)
-            // The space before the block's first line is a gap above the panel, not part of it.
             if let first = storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle {
                 panel.origin.y += first.paragraphSpacingBefore
                 panel.size.height -= first.paragraphSpacingBefore
             }
             NSColor.secondaryLabelColor.withAlphaComponent(0.1).setFill()
             NSBezierPath(roundedRect: panel, xRadius: 8, yRadius: 8).fill()
-            // The code: the block's lines without its fence lines.
             var lines = text.substring(with: range).components(separatedBy: "\n")
             if lines.first?.trimmingCharacters(in: .whitespaces).hasPrefix("```") == true { lines.removeFirst() }
             while let last = lines.last, last.isEmpty || last.trimmingCharacters(in: .whitespaces).hasPrefix("```") { lines.removeLast() }
@@ -272,7 +252,6 @@ final class MarkdownTextView: NSTextView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        // A copy button in each code block's top right corner; a check for a moment after a copy.
         for (index, block) in codeBlocks.enumerated() {
             let symbol = copiedBlock == index ? "checkmark" : "doc.on.doc"
             let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
@@ -293,16 +272,11 @@ final class MarkdownTextView: NSTextView {
 }
 
 extension NSAttributedString.Key {
-    /// A Markdown character drawn with no width while its line isn't being edited.
     static let markdownHidden = NSAttributedString.Key("OAMarkdownHidden")
-    /// A list marker drawn as this symbol (a bullet, a box) while its line isn't being edited.
     static let markdownSymbol = NSAttributedString.Key("OAMarkdownSymbol")
-    /// The number of the code block a line belongs to, its fence lines included.
     static let markdownCodeBlock = NSAttributedString.Key("OAMarkdownCodeBlock")
 }
 
-/// Sets the attributes Live Preview needs: styles everywhere, and hidden characters and symbols on
-/// lines outside `active`.
 enum MarkdownStyler {
     static let bodyFont = NSFont.systemFont(ofSize: NSFont.systemFontSize + 1)
     static let codeFont = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -311,7 +285,6 @@ enum MarkdownStyler {
     }
 
     private static func regex(_ pattern: String) -> NSRegularExpression {
-        // The patterns are constants; a typo should fail loudly in development.
         try! NSRegularExpression(pattern: pattern)
     }
 
@@ -342,7 +315,6 @@ enum MarkdownStyler {
             let raw = text.substring(with: line)
             let local = NSRange(location: 0, length: (raw as NSString).length)
             func absolute(_ range: NSRange) -> NSRange { NSRange(location: line.location + range.location, length: range.length) }
-            // ```code``` on one line is inline code, not a fence.
             if !inFence, let match = oneLineFence.firstMatch(in: raw, range: local) {
                 storage.addAttributes([.font: codeFont, .backgroundColor: codeBackground], range: absolute(match.range(at: 2)))
                 for marker in [match.range(at: 1), match.range(at: 3)] {
@@ -351,8 +323,6 @@ enum MarkdownStyler {
                 }
                 return
             }
-            // A fence line opens or closes a code block, drawn as one panel (`MarkdownTextView`). Its
-            // backticks hide while you're elsewhere; the language name stays as the panel's label.
             if let match = fence.firstMatch(in: raw, range: local) {
                 if !inFence {
                     block += 1
@@ -366,8 +336,6 @@ enum MarkdownStyler {
                 ], range: line)
                 if !isActive {
                     storage.addAttribute(.markdownHidden, value: true, range: absolute(match.range(at: 1)))
-                    // Away from the caret a fence takes little room: a small language label on top, or
-                    // just the panel's edge when there's nothing to show.
                     let label = (raw as NSString).substring(from: NSMaxRange(match.range(at: 1))).trimmingCharacters(in: .whitespaces)
                     storage.addAttributes(label.isEmpty ? fenceGap : fenceLabel, range: line)
                 }
@@ -387,7 +355,6 @@ enum MarkdownStyler {
 
     private static var codeBackground: NSColor { NSColor.secondaryLabelColor.withAlphaComponent(0.12) }
 
-    /// A fence line with a language, away from the caret: the language, small.
     private static let fenceLabel: [NSAttributedString.Key: Any] = {
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = codePadding
@@ -397,7 +364,6 @@ enum MarkdownStyler {
         return [.font: NSFont.monospacedSystemFont(ofSize: 10, weight: .medium), .paragraphStyle: style]
     }()
 
-    /// An empty fence line, away from the caret: a sliver, so the panel hugs its code.
     private static let fenceGap: [NSAttributedString.Key: Any] = {
         let style = NSMutableParagraphStyle()
         style.maximumLineHeight = 6
@@ -405,7 +371,6 @@ enum MarkdownStyler {
         return [.font: NSFont.systemFont(ofSize: 4), .paragraphStyle: style]
     }()
 
-    /// Lines of a code block sit inset in their panel.
     static let codePadding: CGFloat = 12
     private static let codeParagraph: NSParagraphStyle = {
         let style = NSMutableParagraphStyle()
@@ -439,7 +404,6 @@ enum MarkdownStyler {
             let box = NSRange(location: match.range(at: 2).location, length: match.range.length - match.range(at: 2).location + match.range.location)
             dim(box)
             if !isActive {
-                // "- [ ] " becomes one box: the dash draws the symbol, the rest takes no room.
                 storage.addAttribute(.markdownSymbol, value: isDone ? "☑" : "□", range: absolute(NSRange(location: box.location, length: 1)))
                 storage.addAttribute(.foregroundColor, value: isDone ? NSColor.controlAccentColor : NSColor.secondaryLabelColor, range: absolute(NSRange(location: box.location, length: 1)))
                 hide(NSRange(location: box.location + 1, length: box.length - 2))
@@ -484,7 +448,6 @@ enum MarkdownStyler {
         let content = NSRange(location: contentStart, length: local.length - contentStart)
         guard content.length > 0 else { return }
 
-        // Inline code first; nothing else applies inside it.
         var codeRanges: [NSRange] = []
         for match in code.matches(in: raw, range: content) {
             codeRanges.append(match.range)
@@ -544,8 +507,6 @@ enum MarkdownStyler {
     }
 }
 
-/// Colors code by language, a line at a time: keywords, strings, numbers, comments, and the keys and
-/// tags of YAML, JSON, HTML, and CSS. Enough to read code in a note; not a parser.
 enum SyntaxHighlighter {
     private struct Language {
         var keywords: Set<String> = []
@@ -618,7 +579,6 @@ enum SyntaxHighlighter {
         let strings = string.matches(in: line, range: all).map(\.range)
         for range in strings { colors.append((range, .systemRed)) }
 
-        // Comments last: they win over anything inside them, but a marker inside a string isn't one.
         for marker in language.lineComments {
             var search = NSRange(location: 0, length: text.length)
             while case let found = text.range(of: marker, range: search), found.location != NSNotFound {

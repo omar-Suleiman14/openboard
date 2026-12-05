@@ -1,9 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// An action ⌘K can run, like Arc's Command Bar: app commands, the current project's commands, and
-/// commands for the selected work item. A query matches a command when every word starts a word of
-/// its title (or its extra keywords).
 struct PaletteCommand: Identifiable {
     let id: String
     let title: String
@@ -18,7 +15,6 @@ struct PaletteCommand: Identifiable {
         return words.allSatisfy { word in haystack.contains { $0.hasPrefix(word) } }
     }
 
-    /// Every command that makes sense right now.
     static func available(in model: AppModel) -> [PaletteCommand] {
         var commands: [PaletteCommand] = [
             PaletteCommand(id: "new-task", title: "New Work Item…", symbol: "square.and.pencil", shortcut: "⌘N",

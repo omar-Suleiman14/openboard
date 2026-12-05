@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Color tokens stored with projects and labels. Unknown tokens fall back to gray.
 enum Palette {
     static let tokens = ["indigo", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "gray"]
 
@@ -22,8 +21,6 @@ enum Palette {
 }
 
 enum ProjectIcons {
-    /// Filled symbols for the Icon tab of `IconPicker`. Older projects may use outline names; any SF
-    /// Symbol name still shows.
     static let all = [
         "star.fill", "bookmark.fill", "heart.fill", "flag.fill", "bolt.fill", "triangle.fill", "asterisk", "bell.fill",
         "lightbulb.fill", "square.on.circle.fill", "square.grid.2x2.fill", "circle.grid.3x3.fill",
@@ -45,21 +42,18 @@ enum ProjectIcons {
         "pencil", "note.text", "bubble.left.and.bubble.right.fill", "phone.fill", "face.smiling.inverse",
     ]
 
-    /// A project icon is an SF Symbol name or a single emoji.
     static func isEmoji(_ icon: String) -> Bool {
         guard let first = icon.unicodeScalars.first else { return false }
         return first.properties.isEmojiPresentation || (first.properties.isEmoji && first.value > 0x7F)
     }
 }
 
-/// A project icon on its own: the SF Symbol, or the emoji.
 struct ProjectGlyph: View {
     let icon: String
     var size: CGFloat = 12
 
     var body: some View {
         if icon.isEmpty {
-            // No icon (removed with the picker's trash): a dot, like Arc's spaces without one.
             Circle().frame(width: size * 0.6, height: size * 0.6)
         } else if ProjectIcons.isEmoji(icon) {
             Text(icon).font(.system(size: size * 1.15))
@@ -74,14 +68,12 @@ struct ProjectTile: View {
     let icon: String
     var size: CGFloat = 20
 
-    /// The project's symbol or emoji on its own, no colored tile behind it.
     var body: some View {
         Group {
             if ProjectIcons.isEmoji(icon) {
                 Text(icon)
                     .font(.system(size: size * 0.7))
             } else {
-                // No icon shows a folder here; the bottom bar shows a dot instead (`ProjectGlyph`).
                 Image(systemName: icon.isEmpty ? "folder.fill" : icon)
                     .font(.system(size: size * 0.62, weight: .medium))
                     .foregroundStyle(.primary)
@@ -123,7 +115,6 @@ extension TaskKind {
     }
 }
 
-/// The small tinted tile in front of a task id that shows the work item type.
 struct KindIcon: View {
     let kind: TaskKind
     var size: CGFloat = 16
@@ -176,7 +167,6 @@ struct PriorityIcon: View {
     }
 }
 
-/// A small bordered pill, the building block of card properties.
 struct Chip<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -205,7 +195,6 @@ struct LabelChip: View {
     }
 }
 
-/// Lays children out in rows, wrapping when a row is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 4
 
@@ -254,7 +243,6 @@ struct FlowLayout: Layout {
 }
 
 extension View {
-    /// Liquid Glass on macOS 26 and later; the regular material on macOS 15.
     @ViewBuilder
     func liquidGlass(in shape: some Shape, interactive: Bool = false, tint: Color? = nil) -> some View {
         if #available(macOS 26, *) {
@@ -264,9 +252,6 @@ extension View {
         }
     }
 
-    /// A Liquid Glass capsule button on macOS 26 and later (`GlassCapsuleButtonStyle`), bordered before.
-    /// Prominent, for a view's main action, makes the label bolder (and bordered-prominent before 26).
-    /// Circle, for an icon-only label, makes it round.
     @ViewBuilder
     func glassButton(prominent: Bool = false, circle: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -276,7 +261,6 @@ extension View {
         }
     }
 
-    /// A menu shown as a glass button, like `glassButton()`.
     @ViewBuilder
     func glassMenu(prominent: Bool = false, circle: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -293,13 +277,9 @@ extension View {
     }
 }
 
-/// A label on a capsule of Liquid Glass (the regular material before macOS 26), sized by the control
-/// size. Icon-only labels come out round. The look of every glass button and glass menu in the app.
-/// Prominent (a view's main action) is the same clear glass with a bolder label: no accent color.
 struct GlassCapsule<Label: View>: View {
     var prominent = false
     var isPressed = false
-    /// For icon-only labels: a circle as tall as the capsule would be.
     var isCircle = false
     @ViewBuilder let label: () -> Label
     @Environment(\.controlSize) private var controlSize
@@ -320,7 +300,6 @@ struct GlassCapsule<Label: View>: View {
             .foregroundStyle(Color.primary)
             .padding(.horizontal, isCircle ? 0 : height * 0.42)
             .frame(minWidth: height, minHeight: height)
-            // A circle is exactly as wide as it is tall, whatever the label measures.
             .frame(width: isCircle ? height : nil, height: isCircle ? height : nil)
             .contentShape(Capsule())
             .liquidGlass(in: Capsule(), interactive: true)
@@ -329,7 +308,6 @@ struct GlassCapsule<Label: View>: View {
     }
 }
 
-/// Buttons as `GlassCapsule`s. Use `glassButton()`, which keeps bordered buttons before macOS 26.
 struct GlassCapsuleButtonStyle: ButtonStyle {
     var prominent = false
     var isCircle = false
@@ -340,8 +318,6 @@ struct GlassCapsuleButtonStyle: ButtonStyle {
     }
 }
 
-/// A row of choices on a glass capsule, the chosen one on an accent thumb that slides between them:
-/// the task panel's Details and History, the icon picker's Symbols and Emoji.
 struct GlassTabs<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
@@ -377,7 +353,6 @@ struct GlassTabs<Value: Hashable>: View {
     }
 }
 
-/// A date on a glass capsule; a click opens a calendar beside it, with Today and No Due Date.
 struct GlassDatePicker: View {
     @Binding var day: String?
     @ViewState private var isPicking = false
@@ -396,7 +371,6 @@ struct GlassDatePicker: View {
         .glassButton()
         .controlSize(.small)
         .accessibilityLabel("Due date")
-        // To the left: the date sits at the panel's right edge, so below would run off the window.
         .appKitPopover(isPresented: $isPicking, arrowEdge: .leading) {
             VStack(spacing: 10) {
                 DatePicker("Due date", selection: date, displayedComponents: .date)

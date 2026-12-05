@@ -2,19 +2,12 @@ import AppKit
 import OpenBoardCore
 import SwiftUI
 
-/// A project's window theme: a gradient of up to three colors, a light, dark, or system look for the
-/// sidebar, how strongly it tints, and grain. Two themes blend by any fraction, so a swipe carries the
-/// window from one project's colors to the next.
 struct SpaceTheme: Equatable {
-    /// Always three stops, so themes with different color counts blend stop by stop.
     var stops: [Color]
     var mode: ThemeMode
-    /// The opaque light or dark layer under the gradient when the mode isn't Auto.
     var base: Color
     var baseOpacity: Double
-    /// 0 to 1.
     var intensity: Double
-    /// 0 to 1.
     var grain: Double
 
     static let none = SpaceTheme(colors: [.gray], mode: .auto, intensity: 0, grain: 0)
@@ -49,13 +42,11 @@ struct SpaceTheme: Equatable {
         )
     }
 
-    /// The theme colors, or the project color when none are set.
     static func colors(of project: Project) -> [Color] {
         let colors = project.themeColors.compactMap(HSB.init(hex:)).map(\.color)
         return colors.isEmpty ? [Palette.color(project.color)] : colors
     }
 
-    /// The color scheme the sidebar uses for this theme; `nil` follows the system.
     var colorScheme: ColorScheme? {
         switch mode {
         case .light: .light
@@ -64,7 +55,6 @@ struct SpaceTheme: Equatable {
         }
     }
 
-    /// This theme moved `fraction` of the way toward `other`.
     func mixed(with other: SpaceTheme, by fraction: Double) -> SpaceTheme {
         let t = fraction.clamped(to: 0...1)
         if t == 0 { return self }
@@ -80,7 +70,6 @@ struct SpaceTheme: Equatable {
     }
 }
 
-/// A color as hue, saturation, and brightness, each 0 to 1, stored as `#RRGGBB`.
 struct HSB: Equatable {
     var hue: Double
     var saturation: Double
@@ -125,7 +114,6 @@ struct HSB: Equatable {
     }
 }
 
-/// Where the project theme tints the window.
 enum ThemeTint: String, CaseIterable, Identifiable {
     case window, sidebar, off
 
@@ -140,13 +128,10 @@ enum ThemeTint: String, CaseIterable, Identifiable {
     }
 }
 
-/// The theme gradient and grain. `progress` blends `theme` toward `other` and animates, so a click on a
-/// project icon fades the colors over the same curve that slides the sidebar page.
 struct ThemeBackground: View, Animatable {
     var theme: SpaceTheme
     var other: SpaceTheme?
     var progress: Double
-    /// The lighter wash behind the content area instead of the full sidebar color.
     var isWash = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -158,8 +143,6 @@ struct ThemeBackground: View, Animatable {
     var body: some View {
         let shown = other.map { theme.mixed(with: $0, by: progress) } ?? theme
         let isDark = (isWash ? colorScheme : shown.colorScheme ?? colorScheme) == .dark
-        // Intensity is how solid the sidebar is: at 0 the desktop shows through the sidebar material
-        // with only a light tint; at 100 it is an opaque base with the full gradient over it.
         let strength = isWash
             ? shown.intensity * (isDark ? 0.55 : 0.7) * 0.22
             : (0.25 + 0.55 * shown.intensity) * (isDark ? 0.8 : 1)
@@ -182,7 +165,6 @@ struct ThemeBackground: View, Animatable {
     }
 }
 
-/// A small tile of fixed noise. Seeded, so snapshots stay the same between runs.
 enum Grain {
     static let image: Image = {
         let side = 128

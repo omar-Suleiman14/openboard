@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// A project's icon, picked like a space icon in Arc: Emoji or Icon, with a trash button that clears
-/// it. Emoji has a search field, a scrolling grid, and a bar of categories that jumps between them;
-/// Icon is a grid of filled symbols. Every pick applies at once.
 struct IconPicker: View {
     @Binding var icon: String
     @ViewState private var tab = Tab.icon
@@ -79,9 +76,6 @@ struct IconPicker: View {
     }
 }
 
-/// A lazy grid of picks, eight a row, kept cheap for the 1,500 emoji: the cells are plain buttons with
-/// no state, tooltips, or hover tracking of their own; one hover tracker on the grid places the single
-/// highlight that follows the pointer.
 private struct GlyphGrid<Cell: View>: View {
     let items: [String]
     let selected: String
@@ -139,7 +133,6 @@ private struct GlyphGrid<Cell: View>: View {
     }
 }
 
-/// The emoji, by category, built once from Unicode's emoji blocks, with their names for search.
 enum EmojiCatalog {
     struct Category: Identifiable {
         let id: String
@@ -193,13 +186,10 @@ enum EmojiCatalog {
         ]
     }()
 
-    /// Every emoji, category after category: the grid with nothing searched.
     static let all = categories.flatMap(\.emoji)
 
-    /// Each emoji with its lowercased Unicode name (a flag, its country's), worked out once.
     private static let names: [(emoji: String, name: String)] = all.map { ($0, name(of: $0)) }
 
-    /// Emoji whose name has every word typed.
     static func search(_ query: String) -> [String] {
         let words = query.lowercased().split(separator: " ")
         return names.filter { entry in words.allSatisfy { entry.name.contains($0) } }.map(\.emoji)

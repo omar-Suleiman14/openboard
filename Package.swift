@@ -4,7 +4,6 @@ import PackageDescription
 
 let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let rustCoreLibrary = "\(packageRoot)/core/target/release/libopenboard_core.a"
-// Release builds optimize for size; build.sh retries with -O if a compiler crashes on that.
 let releaseOptimization = ProcessInfo.processInfo.environment["OPENBOARD_SWIFT_OPTIMIZE"] ?? "-Osize"
 
 let package = Package(
@@ -14,10 +13,8 @@ let package = Package(
         .target(
             name: "OpenBoardCoreFFI",
             linkerSettings: [
-                // A full path, not -l: the same folder also holds the .dylib, which the linker would prefer.
                 .unsafeFlags([rustCoreLibrary]),
                 .linkedLibrary("iconv"),
-                // The core uses the system's SQLite (see core/Cargo.toml).
                 .linkedLibrary("sqlite3"),
             ]
         ),
@@ -31,7 +28,6 @@ let package = Package(
             dependencies: ["OpenBoardCore"],
             swiftSettings: [
                 .defaultIsolation(MainActor.self),
-                // Smaller code; SwiftUI does the heavy drawing, so the app's own code isn't hot.
                 .unsafeFlags([releaseOptimization], .when(configuration: .release)),
             ]
         ),

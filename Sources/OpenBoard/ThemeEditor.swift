@@ -1,17 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Arc-style theme editor in a popover beside the sidebar. Nothing dims: every change shows on the
-/// sidebar and window at once, and closing the popover saves.
-///
-/// - Top: Auto, Light, or Dark sidebar.
-/// - Field: drag up to three color handles. The angle around the center picks the hue, the distance
-///   from it the saturation. The big handle turns the whole set, so the colors stay in harmony; the
-///   small ones move alone. Plus adds a matching color, minus removes the selected one.
-/// - Swatches: vivid, pastel, and neutral pages. A swatch recolors every handle and keeps their spacing.
-///   The empty ring turns the tint off.
-/// - Wave slider: how solid the sidebar is, from see-through to opaque (the wave grows with it). Dial: grain.
-/// - The editor itself turns light or dark with the chosen mode.
 struct ThemeEditor: View {
     let model: AppModel
     @ViewState private var draft: Project
@@ -20,7 +9,6 @@ struct ThemeEditor: View {
     @ViewState private var swatchPage = 0
     @Environment(\.colorScheme) private var systemScheme
 
-    /// Light or Dark turns the editor too; Auto follows the system.
     private var editorScheme: ColorScheme? {
         SpaceTheme(draft).colorScheme
     }
@@ -78,8 +66,6 @@ struct ThemeEditor: View {
         if draft.themeColors != hexes { draft.themeColors = hexes }
     }
 
-    /// Moves the first handle to `swatch` and turns the others with it, keeping their spacing. A
-    /// neutral swatch makes every handle that gray.
     private func recolor(_ swatch: HSB) {
         guard let first = handles.first else { return }
         if draft.themeIntensity == 0 { draft.themeIntensity = 50 }
@@ -145,7 +131,6 @@ private struct ModePicker: View {
     }
 }
 
-/// The dotted color field with draggable handles. Each dot shows the color under it, faintly.
 private struct ColorField: View {
     @Binding var handles: [HSB]
     @Binding var selected: Int
@@ -196,7 +181,6 @@ private struct ColorField: View {
                         guard let index = dragging, handles.indices.contains(index) else { return }
                         let (hue, saturation) = Self.hueAndSaturation(at: value.location, center: center, radius: radius)
                         if index == 0 {
-                            // The big handle turns the whole set: every color moves by the same hue and saturation.
                             let old = handles[0]
                             let turn = hue - old.hue
                             let reach = saturation - old.saturation
@@ -273,8 +257,6 @@ private struct AddRemoveButtons: View {
     }
 }
 
-/// Preset colors, nine at a time: vivid, pastel, and neutral. The neutral page starts with an empty
-/// ring, which turns the tint off.
 private struct SwatchRow: View {
     @Binding var page: Int
     let current: HSB?
@@ -357,7 +339,6 @@ private struct SwatchRow: View {
     }
 }
 
-/// Gives the window this view sits in (here, the popover) a light or dark look; `nil` follows the app.
 private struct WindowAppearance: NSViewRepresentable {
     let scheme: ColorScheme?
 
@@ -371,7 +352,6 @@ private struct WindowAppearance: NSViewRepresentable {
     }
 }
 
-/// A slider drawn as a wave: the part left of the thumb is bright, the rest faint.
 private struct WaveSlider: View {
     @Binding var value: Double
 
@@ -412,7 +392,6 @@ private struct WaveSlider: View {
         }
     }
 
-    /// Flat at no intensity; the stronger the theme, the taller the wave.
     private func wave(width: CGFloat, height: CGFloat, amplitude: CGFloat) -> Path {
         Path { path in
             let mid = height / 2
@@ -428,7 +407,6 @@ private struct WaveSlider: View {
     }
 }
 
-/// A knob ringed with dots. Dots up to the indicator light up.
 private struct GrainDial: View {
     @Binding var value: Double
 

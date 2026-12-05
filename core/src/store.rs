@@ -64,7 +64,6 @@ impl ProjectStore {
         let color = draft.color.trim();
         let project = Project {
             key,
-            // An empty icon is no icon (a dot), as with `update_project`.
             icon: icon.to_string(),
             color: if color.is_empty() {
                 PROJECT_COLORS[db::project_count(&transaction)? % PROJECT_COLORS.len()].to_string()
@@ -88,7 +87,6 @@ impl ProjectStore {
         Ok(project)
     }
 
-    /// The key a new project with this name would get, for the New Project form's preview.
     pub fn suggest_project_key(&self, name: String) -> Result<String, CoreError> {
         db::unique_key(&self.connection(), &suggested_key(&name), "")
     }
@@ -101,8 +99,6 @@ impl ProjectStore {
         Ok(project)
     }
 
-    /// Saves name, notes, key, icon, color, and theme. The key must be unique; existing task ids
-    /// follow it. Theme intensity and grain are clamped to 0...100.
     pub fn update_project(&self, project: Project) -> Result<Project, CoreError> {
         let name = required_text(&project.name, "Project name")?;
         let key = normalized_key(&project.key)?;
@@ -115,7 +111,6 @@ impl ProjectStore {
             name,
             key,
             notes: project.notes,
-            // An empty icon is no icon: the app shows a dot, like Arc's spaces without one.
             icon: project.icon.trim().to_string(),
             color: if project.color.trim().is_empty() { saved.color.clone() } else { project.color },
             theme_colors: normalized_theme_colors(&project.theme_colors)?,
@@ -128,8 +123,6 @@ impl ProjectStore {
         Ok(updated)
     }
 
-    /// Moves an active project to `index` among the active projects. Archived projects keep
-    /// their place after them.
     pub fn move_project(&self, id: String, index: u32) -> Result<Vec<Project>, CoreError> {
         let mut connection = self.connection();
         let project = db::project(&connection, &id)?;
@@ -170,7 +163,6 @@ impl ProjectStore {
         Ok(label)
     }
 
-    /// Saves a label's name and color.
     pub fn update_label(&self, label: TaskLabel) -> Result<TaskLabel, CoreError> {
         let name = required_text(&label.name, "Label name")?;
         let connection = self.connection();
@@ -187,7 +179,6 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Replaces the task's labels. Every label must belong to the task's project.
     pub fn set_task_labels(&self, task_id: String, label_ids: Vec<String>) -> Result<TaskItem, CoreError> {
         let mut connection = self.connection();
         let task = db::task(&connection, &task_id)?;
@@ -230,12 +221,10 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// The project's lanes in board order; the backlog comes first.
     pub fn lanes(&self, project_id: String) -> Result<Vec<Lane>, CoreError> {
         db::lanes(&self.connection(), &project_id)
     }
 
-    /// Adds a board lane. Lanes that are not Done go in front of the first Done lane.
     pub fn create_lane(&self, project_id: String, name: String, status: TaskStatus) -> Result<Lane, CoreError> {
         let name = required_text(&name, "Lane name")?;
         if status == TaskStatus::Backlog {
@@ -270,7 +259,6 @@ impl ProjectStore {
         Ok(lane)
     }
 
-    /// Changes what a lane means (To Do, In Progress, Done) and updates every task in it.
     pub fn set_lane_status(&self, id: String, status: TaskStatus) -> Result<Lane, CoreError> {
         let mut connection = self.connection();
         let lane = db::lane(&connection, &id)?;
@@ -290,7 +278,6 @@ impl ProjectStore {
         Ok(lane)
     }
 
-    /// Moves a board lane to `index` among the board lanes (the backlog is not counted).
     pub fn move_lane(&self, id: String, index: u32) -> Result<Vec<Lane>, CoreError> {
         let mut connection = self.connection();
         let lane = db::lane(&connection, &id)?;
@@ -311,7 +298,6 @@ impl ProjectStore {
         Ok(lanes)
     }
 
-    /// Deletes a board lane after moving its tasks to the end of `move_tasks_to`.
     pub fn delete_lane(&self, id: String, move_tasks_to: String) -> Result<(), CoreError> {
         let mut connection = self.connection();
         let lane = db::lane(&connection, &id)?;
@@ -339,12 +325,10 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Every task in the project, ordered within its lane.
     pub fn tasks(&self, project_id: String) -> Result<Vec<TaskItem>, CoreError> {
         db::tasks_in_project(&self.connection(), &project_id)
     }
 
-    /// Adds a task to the top or the bottom of `lane_id` and gives it the project's next number.
     pub fn create_task(&self, lane_id: String, title: String, at_top: bool) -> Result<TaskItem, CoreError> {
         let title = required_text(&title, "Task title")?;
         let mut connection = self.connection();
@@ -385,8 +369,6 @@ impl ProjectStore {
         Ok(created)
     }
 
-    /// Saves title, notes, type, priority, due date, cycle, and module. Lanes change through `move_task`,
-    /// labels through `set_task_labels`.
     pub fn update_task(&self, task: TaskItem) -> Result<TaskItem, CoreError> {
         let title = required_text(&task.title, "Task title")?;
         if let Some(due_date) = &task.due_date {
@@ -457,7 +439,6 @@ impl ProjectStore {
         Ok(cycle)
     }
 
-    /// Saves a cycle's name and dates.
     pub fn update_cycle(&self, cycle: Cycle) -> Result<Cycle, CoreError> {
         let name = required_text(&cycle.name, "Cycle name")?;
         validate_cycle_dates(&cycle.start_date, &cycle.end_date)?;
@@ -472,7 +453,6 @@ impl ProjectStore {
         Ok(updated)
     }
 
-    /// Deletes the cycle; its tasks stay and leave the cycle.
     pub fn delete_cycle(&self, id: String) -> Result<(), CoreError> {
         let deleted = self.connection().execute("DELETE FROM cycle WHERE id = ?1", [&id])?;
         if deleted == 0 {
@@ -502,7 +482,6 @@ impl ProjectStore {
         Ok(module)
     }
 
-    /// Saves a module's name and description.
     pub fn update_module(&self, module: Module) -> Result<Module, CoreError> {
         let name = required_text(&module.name, "Module name")?;
         let connection = self.connection();
@@ -512,7 +491,6 @@ impl ProjectStore {
         Ok(updated)
     }
 
-    /// Deletes the module; its tasks stay and leave the module.
     pub fn delete_module(&self, id: String) -> Result<(), CoreError> {
         let deleted = self.connection().execute("DELETE FROM module WHERE id = ?1", [&id])?;
         if deleted == 0 {
@@ -521,7 +499,6 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Puts the task at `index` in `lane_id` (counted without the task itself); its status follows the lane.
     pub fn move_task(&self, id: String, lane_id: String, index: u32) -> Result<TaskItem, CoreError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
@@ -530,7 +507,6 @@ impl ProjectStore {
         Ok(moved)
     }
 
-    /// Moves the task to the top of the first lane with `status` in its project.
     pub fn set_task_status(&self, id: String, status: TaskStatus) -> Result<TaskItem, CoreError> {
         let mut connection = self.connection();
         let task = db::task(&connection, &id)?;
@@ -553,12 +529,10 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// The project's pins, in sidebar order.
     pub fn pins(&self, project_id: String) -> Result<Vec<Pin>, CoreError> {
         db::pins(&self.connection(), Some(&project_id))
     }
 
-    /// Pins a task, cycle, or module to the end of its project's pins. Pinning twice keeps one pin.
     pub fn pin_item(&self, kind: PinKind, item_id: String) -> Result<Pin, CoreError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
@@ -579,7 +553,6 @@ impl ProjectStore {
         Ok(())
     }
 
-    /// Moves a pin to `index` among its project's pins and returns them in the new order.
     pub fn move_pin(&self, id: String, index: u32) -> Result<Vec<Pin>, CoreError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
@@ -597,8 +570,6 @@ impl ProjectStore {
         Ok(pins)
     }
 
-    /// Hides a task from the board, lists, and search without deleting it. Its pins go; its history
-    /// stays and notes the archive.
     pub fn archive_task(&self, id: String) -> Result<TaskItem, CoreError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
@@ -614,7 +585,6 @@ impl ProjectStore {
         Ok(archived)
     }
 
-    /// Puts an archived task back on the board, in the lane it left.
     pub fn restore_task(&self, id: String) -> Result<TaskItem, CoreError> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
@@ -629,18 +599,14 @@ impl ProjectStore {
         Ok(restored)
     }
 
-    /// The project's archived tasks, most recently archived first.
     pub fn archived_tasks(&self, project_id: String) -> Result<Vec<TaskItem>, CoreError> {
         db::archived_tasks_in_project(&self.connection(), &project_id)
     }
 
-    /// The task's changes, newest first.
     pub fn task_history(&self, task_id: String) -> Result<Vec<TaskChange>, CoreError> {
         db::task_changes(&self.connection(), Some(&task_id))
     }
 
-    /// Changes whenever another connection (the `openboard` command, an agent) commits to the store,
-    /// so the app knows to reload. Its own writes don't change it.
     pub fn data_version(&self) -> Result<i64, CoreError> {
         Ok(self.connection().query_row("PRAGMA data_version", [], |row| row.get(0))?)
     }
@@ -649,7 +615,6 @@ impl ProjectStore {
         transfer::export(&self.connection())
     }
 
-    /// One project with its lanes, labels, cycles, modules, and tasks, in the export file format.
     pub fn export_project_json(&self, project_id: String) -> Result<String, CoreError> {
         transfer::export_project(&self.connection(), &project_id)
     }
@@ -678,13 +643,8 @@ fn record(connection: &Connection, task_id: &str, field: &str, old: &str, new: &
     )
 }
 
-/// One history entry per field that changed.
-/// How long after a title or notes change the next one to the same field still counts as the same edit.
 const TEXT_EDIT_WINDOW_MS: i64 = 60_000;
 
-/// Typing reaches the store as several saves. A title or notes change that follows the task's latest
-/// change, to the same field, within `TEXT_EDIT_WINDOW_MS` extends that entry instead of adding one,
-/// so History shows "before → after" once. Typed back to where it began, the entry goes away.
 fn record_text(connection: &Connection, task_id: &str, field: &str, old: &str, new: &str) -> Result<(), CoreError> {
     let now = db::now_millis();
     if let Some((seq, at, last_field, first_value)) = db::latest_change(connection, task_id)?
@@ -1011,7 +971,6 @@ mod tests {
         let reopened = ProjectStore::open(path).unwrap();
         let project = reopened.projects(false).unwrap().remove(0);
         assert_eq!(reopened.tasks(project.id).unwrap(), vec![task]);
-        // Windows can't delete a file that's still open.
         drop(reopened);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -1288,7 +1247,6 @@ mod tests {
         let history: Vec<(String, String, String)> =
             store.task_history(task.id).unwrap().into_iter().map(|c| (c.field, c.old_value, c.new_value)).collect();
         let row = |f: &str, o: &str, n: &str| (f.to_string(), o.to_string(), n.to_string());
-        // Newest first: the notes typed and erased leave nothing; the title is one change.
         assert_eq!(history[0], row("priority", "No priority", "High"));
         assert_eq!(history[1], row("title", "Contact page", "Contact page copy"));
         assert_eq!(history[2].0, "created");
@@ -1314,16 +1272,11 @@ mod tests {
         let titles = |query: &str| -> Vec<String> {
             store.search(query.into(), 10).unwrap().tasks.into_iter().map(|t| t.title).collect()
         };
-        // Word order doesn't matter; titles beat notes.
         assert_eq!(titles("page about"), ["Write the About page", "Polish"]);
-        // A word may match a label or the project name, but one has to hit the task itself.
         assert_eq!(titles("design move"), ["Post about the move"]);
-        // Equal matches: newer first.
         assert_eq!(titles("website about"), ["Post about the move", "Write the About page", "Polish"]);
         assert!(titles("website").is_empty());
-        // Case-insensitive beyond ASCII, across projects.
         assert_eq!(titles("токио"), [chapter.title.as_str()]);
-        // Exact ids win.
         assert_eq!(titles(&format!("{}-{}", website.key.to_lowercase(), about.number))[0], "Write the About page");
 
         let results = store.search("book".into(), 10).unwrap();
@@ -1359,7 +1312,6 @@ mod tests {
         assert_eq!((project.theme_mode, project.theme_intensity, project.theme_grain), (ThemeMode::Dark, 100, 0));
         assert_eq!(store.lanes(project.id.clone()).unwrap().len(), store.lanes(first.id.clone()).unwrap().len());
 
-        // A taken key, a bad key, a bad theme, or no name is refused and creates nothing.
         let count = store.projects(true).unwrap().len();
         assert!(store.create_project_from(NewProject { name: "Other".into(), ..draft.clone() }).is_err());
         assert!(store.create_project_from(NewProject { key: "9X".into(), ..draft.clone() }).is_err());
@@ -1377,7 +1329,6 @@ mod tests {
         );
         assert_eq!(store.projects(true).unwrap().len(), count);
 
-        // An emoji is a fine icon and survives a round trip.
         let rocket = store
             .create_project_from(NewProject {
                 name: "Rockets".into(),
@@ -1388,7 +1339,6 @@ mod tests {
             .unwrap();
         assert_eq!(store.projects(false).unwrap().iter().find(|p| p.id == rocket.id).unwrap().icon, "🚀");
 
-        // An empty key and color fall back to the defaults; an empty icon means no icon.
         let plain = store.create_project_from(NewProject::named("Garden".into())).unwrap();
         assert_eq!((plain.key.as_str(), plain.icon.as_str()), ("GAR", ""));
         assert!(!plain.color.is_empty());
@@ -1435,7 +1385,6 @@ mod tests {
         store.delete_task(task.id.clone()).unwrap();
         assert_eq!(kinds(store.pins(project.id.clone()).unwrap()), [PinKind::Module]);
 
-        // Pins travel in the export file and land back in place.
         let json = store.export_json().unwrap();
         let copy = ProjectStore::open(IN_MEMORY.into()).unwrap();
         copy.import_json(json, ImportMode::Replace).unwrap();
@@ -1474,12 +1423,10 @@ mod tests {
             row("labels", "", "Bug"),
         ];
         expected.reverse();
-        // Same-millisecond entries keep their order; the newest comes first.
         assert_eq!(rows.len(), expected.len());
         assert_eq!(rows.first(), expected.first());
         assert!(expected.iter().all(|e| rows.contains(e)));
 
-        // History travels in the export file and goes with the task.
         let copy = ProjectStore::open(IN_MEMORY.into()).unwrap();
         copy.import_json(store.export_json().unwrap(), ImportMode::Replace).unwrap();
         assert_eq!(copy.task_history(task.id.clone()).unwrap(), history);
@@ -1505,7 +1452,6 @@ mod tests {
         assert!(store.search("old idea".into(), 10).unwrap().tasks.is_empty());
         assert!(store.pins(project.id.clone()).unwrap().is_empty());
 
-        // Archived tasks travel in the export file.
         let copy = ProjectStore::open(IN_MEMORY.into()).unwrap();
         copy.import_json(store.export_json().unwrap(), ImportMode::Replace).unwrap();
         assert_eq!(titles(copy.archived_tasks(project.id.clone()).unwrap()), ["Old idea"]);

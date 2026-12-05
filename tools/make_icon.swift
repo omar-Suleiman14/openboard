@@ -1,10 +1,6 @@
 import AppKit
 import SwiftUI
 
-// Built by build.sh together with Sources/OpenBoard/AppIconArt.swift.
-// Usage: make_icon <style> <output.iconset> [light|dark]   the app icon set for one style and look
-//        make_icon --gallery <output.png>      every style, light and dark, side by side
-//        make_icon --tiles <folder>            every style as <style>-light.png and <style>-dark.png tiles
 
 @main
 struct MakeIcon {
@@ -83,8 +79,6 @@ struct MakeIcon {
     static func write(_ view: some View, scale: CGFloat, to file: URL) throws {
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
-        // Full color, though the icons are black and white: macOS 26 puts an icon stored as grayscale in a
-        // gray box.
         guard let image = renderer.cgImage, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { fail("could not render \(file.lastPathComponent)") }
         try png.write(to: file)

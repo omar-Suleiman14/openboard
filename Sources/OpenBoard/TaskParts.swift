@@ -8,7 +8,6 @@ enum Board {
     static let cardCorner: CGFloat = 8
     static let laneCorner: CGFloat = 12
     nonisolated static let space = "board"
-    /// One curve for every board movement, so hover, drop, and reflow feel like one motion.
     static let motion = Animation.spring(duration: 0.28, bounce: 0.12)
 }
 
@@ -40,15 +39,12 @@ struct DueChip: View {
     }
 }
 
-/// A board card: id, title, then a row of property chips. Which properties show is a display setting.
 struct TaskCard: View {
     let task: TaskItem
     let identifier: String
     let labels: [TaskLabel]
     var module: Module?
     let isSelected: Bool
-    /// In-place rename: the card shows a text field while `isRenaming`; a click on the title calls
-    /// `onTitleClick`, and the field reports the new title (or `nil` for Escape) to `onRename`.
     var isRenaming = false
     var onTitleClick: (() -> Void)?
     var onRename: ((String?) -> Void)?
@@ -135,7 +131,6 @@ struct TaskCard: View {
     }
 }
 
-/// Context menu for a task, shared by the board and the backlog.
 struct TaskMenu: View {
     let model: AppModel
     let task: TaskItem
@@ -190,7 +185,6 @@ struct TaskMenu: View {
     }
 }
 
-/// A one-line field that adds tasks to `lane` on Return and closes on Escape or when emptied and left.
 struct NewTaskField: View {
     let model: AppModel
     let lane: Lane
@@ -231,7 +225,6 @@ struct NewTaskField: View {
     }
 }
 
-/// A board card's background: solid with a hairline, or Liquid Glass (Settings > Board > Cards).
 private struct CardSurface: ViewModifier {
     let style: CardStyle
     let isSelected: Bool
@@ -263,7 +256,6 @@ private struct CardSurface: ViewModifier {
     }
 }
 
-/// A task title edited in place. Return saves, Escape cancels, clicking elsewhere saves.
 struct TitleField: View {
     let title: String
     let font: Font

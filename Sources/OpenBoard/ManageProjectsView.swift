@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Every project in one list: drag to change the sidebar order, archive, restore, or delete. Archived
-/// projects leave the sidebar and wait here.
 struct ManageProjectsView: View {
     let model: AppModel
     @ViewState private var all: [Project] = []

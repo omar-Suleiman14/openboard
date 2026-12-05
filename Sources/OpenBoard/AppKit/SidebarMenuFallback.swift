@@ -1,9 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Makes a right-click (or Control-click) in the sidebar always open a menu. SwiftUI's context menus
-/// show first, as usual; when a click brings none up (they could stop answering after a while), this
-/// shows the current project's menu itself, as an AppKit menu with the same items.
 struct SidebarMenuFallback: NSViewRepresentable {
     let menu: () -> NSMenu?
 
@@ -25,7 +22,6 @@ struct SidebarMenuFallback: NSViewRepresentable {
         var makeMenu: (() -> NSMenu?)?
         private var monitor: Any?
         private var menuObserver: NSObjectProtocol?
-        /// Set when any menu starts tracking, so a click SwiftUI answered isn't answered twice.
         private var menuOpened = false
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -45,7 +41,6 @@ struct SidebarMenuFallback: NSViewRepresentable {
                       self.bounds.contains(self.convert(event.locationInWindow, from: nil))
                 else { return event }
                 self.menuOpened = false
-                // SwiftUI handles the click first; check once it has had its turn.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
                     guard let self, !self.menuOpened, self.window != nil, let menu = self.makeMenu?() else { return }
                     NSMenu.popUpContextMenu(menu, with: event, for: self)
@@ -63,7 +58,6 @@ struct SidebarMenuFallback: NSViewRepresentable {
     }
 }
 
-/// Runs a closure for an AppKit menu item; the item keeps it alive as its represented object.
 private final class MenuAction: NSObject {
     let run: () -> Void
 
@@ -81,7 +75,6 @@ private final class MenuAction: NSObject {
 }
 
 extension AppModel {
-    /// The project menu for the page the sidebar shows, plus New Project; none on the New Project page.
     func sidebarFallbackMenu() -> NSMenu? {
         guard projectDraft == nil, let project = spaceProject else { return nil }
         let menu = NSMenu()

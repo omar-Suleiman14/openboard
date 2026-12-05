@@ -1,11 +1,3 @@
-// Plays the shared motion clips (shared/clips/<name>-<light|dark>.mp4) on any
-// site version. Markup:
-//
-//   <video data-clip="board" muted loop playsinline></video>
-//
-// data-clip-theme="dark" or "light" picks a variant; without it the page's
-// color scheme decides, and the clip follows when it changes. A clip plays only
-// while it is on screen; with reduced motion it shows its still and never plays.
 (() => {
   const base = document.currentScript.src.replace(/clips\.js.*$/, "clips/");
   const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -51,6 +43,5 @@
   const reload = () => videos.forEach(load);
   dark.addEventListener("change", reload);
   still.addEventListener("change", reload);
-  // A page that sets data-theme on <html> calls this after changing it.
   window.refreshClips = reload;
 })();

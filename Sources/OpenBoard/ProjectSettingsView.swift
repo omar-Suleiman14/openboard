@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Project name, key, look, and labels, as a sheet over the main window.
 struct ProjectSettingsView: View {
     let model: AppModel
     @ViewState private var draft: Project
@@ -166,7 +165,6 @@ struct ColorSwatches: View {
     }
 }
 
-/// A color dot that opens the swatches in a popover. Menus on macOS drop custom shapes from their labels.
 private struct ColorDotMenu: View {
     @Binding var selection: String
     @ViewState private var isPicking = false

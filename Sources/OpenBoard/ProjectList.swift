@@ -1,14 +1,10 @@
 import OpenBoardCore
 import SwiftUI
 
-/// Every project in one list, from the list button in the bottom bar or View › All Projects (⌘P), so
-/// dozens of projects don't mean swiping through each one. Type to filter, Up and Down to move,
-/// Return or a click to slide to the project, Escape to close.
 struct ProjectList: View {
     let model: AppModel
     @ViewState private var filter = ""
     @ViewState private var highlighted: String?
-    /// Open work items per project, read once when the list opens.
     @ViewState private var openCounts: [String: Int] = [:]
 
     static let width: CGFloat = 300
@@ -137,7 +133,6 @@ struct ProjectList: View {
 }
 
 extension AppModel {
-    /// Opens the list of all projects beside the bottom bar, showing the sidebar first if it is hidden.
     func showProjectList() {
         isSidebarVisible = true
         isShowingProjectList = true

@@ -1,55 +1,30 @@
 import AppKit
 import SwiftUI
 
-/// Slides the sidebar from one project's page to the next, like Arc's Spaces: a two-finger swipe in the
-/// sidebar drags the pages and the theme colors under the fingers, and a click on a project icon plays
-/// the same slide. The model's current project is the page at `offset`; the neighbor page sits one
-/// sidebar width to its left or right.
-///
-/// The content area switches projects near the end of a slide, when the page has only a few points left
-/// to travel: switching rebuilds the board, and doing that early would drop frames while the page moves
-/// fast. The pages keep their own anchor until the spring has fully settled, and only then become the
-/// new project's page at offset zero, so nothing on screen jumps.
-///
-/// Only small views read `offset` (the pages and the theme backgrounds), so a scroll event redraws
-/// those and nothing else.
 @Observable
 final class SpacePager {
-    /// Horizontal shift of the current page, in points.
     private(set) var offset: CGFloat = 0
-    /// The project page beside the current one while a swipe or slide is under way.
     private(set) var neighborID: String?
-    /// Which side the neighbor sits on: +1 right, -1 left.
     private(set) var neighborSide: CGFloat = 1
-    /// The neighbor once it is more than halfway in, so its light or dark look takes over the sidebar.
     private(set) var leadingID: String?
-    /// The project the pages are anchored on during a slide, while the model may already show the target.
     private(set) var anchorID: String?
     @ObservationIgnored var width: CGFloat = 250
-    /// The page after the last project: a "+" page, or the New Project form once it is open.
     static let draftID = "new-project"
 
-    /// The project whose page sits at `offset`.
     func currentID(model: AppModel) -> String? {
         anchorID ?? (model.projectDraft != nil ? Self.draftID : model.spaceID)
     }
 
-    /// How far the theme has blended from the current project toward the neighbor, 0 to 1.
     var progress: Double {
         guard neighborID != nil, width > 0 else { return 0 }
         return Double(min(1, abs(offset) / width))
     }
 
-    /// Pages trail the fingers on a short spring. A fast swipe sends large jumps between events; the
-    /// spring turns them into motion instead of letting the page teleport to the end.
     static let follow = Animation.interactiveSpring(response: 0.24, dampingFraction: 0.92)
-    /// Release and snap-back take a set time however fast the fingers moved, so even a flick shows the
-    /// whole slide. The more of the page is left to travel, the longer it takes.
     static func slideDuration(remaining fraction: CGFloat) -> Double {
         0.32 + 0.25 * Double(fraction.clamped(to: 0...1))
     }
 
-    /// A click or shortcut slides the whole width.
     static let clickDuration = 0.42
 
     static func slide(duration: Double) -> Animation {
@@ -63,12 +38,9 @@ final class SpacePager {
     @ObservationIgnored private var velocity: CGFloat = 0
     @ObservationIgnored private var swallowsMomentum = false
     @ObservationIgnored private var generation = 0
-    /// The project a running slide will switch to when it comes to rest.
     @ObservationIgnored private var pendingTarget: String?
 
-    // MARK: Clicks and commands
 
-    /// Slides to `targetID`, from the right when it comes later in the sidebar order.
     func show(_ targetID: String, model: AppModel) {
         finishPending(model: model)
         guard let currentID = currentID(model: model), targetID != currentID else {
@@ -84,13 +56,11 @@ final class SpacePager {
         slide(to: targetID, model: model)
     }
 
-    /// The project before or after the current one, if there is one.
     func showAdjacent(_ step: Int, model: AppModel) {
         guard let id = adjacentID(step, model: model) else { return }
         show(id, model: model)
     }
 
-    /// The page `step` places away. Swipes may go one past the last project, to the "+" page.
     func adjacentID(_ step: Int, model: AppModel, allowsNew: Bool = false) -> String? {
         let ids = model.projects.map(\.id) + (model.projectDraft != nil || allowsNew ? [Self.draftID] : [])
         guard let currentID = pendingTarget ?? currentID(model: model), let index = ids.firstIndex(of: currentID) else { return nil }
@@ -98,8 +68,6 @@ final class SpacePager {
         return ids.indices.contains(next) ? ids[next] : nil
     }
 
-    /// Puts the pages in a given state without animation, for snapshots.
-    /// Keeps the pages on `id` while the model changes under them, until the next slide lands.
     func hold(_ id: String?) {
         withoutAnimation { anchorID = id }
     }
@@ -112,11 +80,7 @@ final class SpacePager {
         }
     }
 
-    // MARK: Trackpad
 
-    /// Takes a scroll event from the sidebar's window. Returns `true` when the swipe used it, so the
-    /// scroll view under the pointer doesn't scroll too. `inside` says whether the pointer is over the
-    /// sidebar; only gestures that start there count.
     func handle(_ event: NSEvent, inside: Bool, model: AppModel) -> Bool {
         guard event.hasPreciseScrollingDeltas else { return false }
         if !event.momentumPhase.isEmpty {
@@ -126,7 +90,6 @@ final class SpacePager {
             }
             return swallows
         }
-        // Finger motion, whatever the natural scrolling setting.
         let dx = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
             phase = inside && model.defaults.bool(forKey: SettingKey.swipeBetweenProjects) ? .undecided : .idle
@@ -167,7 +130,6 @@ final class SpacePager {
         return false
     }
 
-    /// Lands a slide still under way, so a new swipe starts from a page at rest.
     private func begin(model: AppModel) {
         finishPending(model: model)
         generation += 1
@@ -180,7 +142,6 @@ final class SpacePager {
         velocity = 0
     }
 
-    /// Follows the fingers. Past the first or last project the page gives way with resistance.
     private func drag(to newFingers: CGFloat, model: AppModel) {
         fingers = newFingers
         let side: CGFloat = fingers < 0 ? 1 : -1
@@ -197,8 +158,6 @@ final class SpacePager {
         }
     }
 
-    /// The page follows the fingers one to one for the first part of the way, then gives way, so the
-    /// release always has a good part of the slide left to show. Tops out near two thirds.
     private func resisted(_ distance: CGFloat) -> CGFloat {
         let free = width * 0.45
         let distance = min(distance, width)
@@ -220,8 +179,6 @@ final class SpacePager {
         }
     }
 
-    /// Glides the neighbor into place. The content area switches when the page is almost there; the
-    /// pages hand over once the spring has settled.
     private func slide(to target: String, model: AppModel, duration: Double = SpacePager.clickDuration) {
         if anchorID == nil {
             let current = currentID(model: model)
@@ -256,7 +213,6 @@ final class SpacePager {
         }
     }
 
-    /// Switches to the project a slide was heading for, with the pages at rest on it.
     func finishPending(model: AppModel) {
         guard let target = pendingTarget else { return }
         pendingTarget = nil
@@ -275,15 +231,11 @@ final class SpacePager {
         if leading != leadingID { leadingID = leading }
     }
 
-    /// Writes only real changes: every write to an observed property redraws its readers.
     private func setNeighbor(_ id: String?, side: CGFloat) {
         if neighborID != id { neighborID = id }
         if neighborSide != side { neighborSide = side }
     }
 
-    /// Runs `action` once the slide has had `seconds` to play, unless a newer slide or swipe took over.
-    /// Timing curves end exactly on time, so this is when the page is at rest. (SwiftUI's animation
-    /// completion with `.removed` doesn't reliably fire here.)
     private func after(_ seconds: Double, generation expected: Int, _ action: @escaping () -> Void) {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -299,8 +251,6 @@ final class SpacePager {
     }
 }
 
-/// Hands the window's scroll events to the pager, with whether the pointer is over this view.
-/// The view itself never takes clicks.
 struct SwipeCatcher: NSViewRepresentable {
     let handle: (NSEvent, Bool) -> Bool
 

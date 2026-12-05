@@ -16,7 +16,6 @@ struct BoardView: View {
         showsBacklog ? model.lanes : model.boardLanes
     }
 
-    /// Lanes shrink a little (to `Board.minLaneWidth`) before the board scrolls sideways.
     private var laneWidth: CGFloat {
         let count = CGFloat(max(1, columns.count))
         let room = viewportWidth - 32 - Board.laneSpacing * count - AddLaneColumn.collapsedWidth
@@ -73,7 +72,6 @@ private struct LaneColumn: View {
     @Namespace private var placeholderSpace
     @Environment(\.laneWidth) private var laneWidth
 
-    /// Where the dragged card would land, counted among the lane's other cards. `nil` when no drag is over this lane.
     private var dropSlot: Int? {
         guard let target = model.dragging?.target, target.laneID == lane.id else { return nil }
         return target.slot
@@ -83,7 +81,6 @@ private struct LaneColumn: View {
         model.visibleTasks(in: lane, doneCutoff: doneWindow.cutoffMillis)
     }
 
-    /// The lane's cards without the one being dragged: the cards a drop slot is counted among.
     private var others: [TaskItem] {
         tasks.filter { $0.id != model.dragging?.taskID }
     }
@@ -131,12 +128,7 @@ private struct LaneColumn: View {
         }
     }
 
-    /// Each item carries its own gap below it instead of using stack spacing, so a dragged card that
-    /// collapses to nothing leaves no gap. Stack spacing would keep one, and the cards under it would
-    /// jump by that gap when the card lands.
     private var content: some View {
-        // Lazy: a lane builds only the cards in view, so switching projects doesn't build every card
-        // at once. (Drag math uses a card's measured height, or a typical one for cards not built.)
         LazyVStack(spacing: 0) {
             if isAdding && newTaskPosition == .top {
                 spaced(NewTaskField(model: model, lane: lane))
@@ -210,8 +202,6 @@ private struct LaneColumn: View {
     }
 }
 
-/// A card that can be dragged. While it is dragged, its spot shows as a dashed outline; while the drag
-/// is over its own lane, the spot closes, because the landing placeholder takes over.
 private struct BoardCard: View {
     let model: AppModel
     let task: TaskItem
@@ -256,19 +246,16 @@ private struct BoardCard: View {
         )
         .onChange(of: isPressed) {
             guard !isPressed else { return }
-            // A gesture cut short ends without onEnded; a normal one has already landed by the next turn.
             Task { drag.abandon(task, model: model) }
         }
         .contextMenu { TaskMenu(model: model, task: task) }
         .transaction { transaction in
-            // The dropped card takes the lifted card's place at once; only the cards around it animate.
             if model.settlingTaskID == task.id { transaction.animation = nil }
         }
         .transition(.identity)
     }
 }
 
-/// Dashed outline where a dragged card will land (`isOrigin` false) or where it came from.
 struct DropPlaceholder: View {
     let height: CGFloat?
     var isOrigin = false
@@ -360,7 +347,6 @@ struct LaneMenu: View {
     }
 }
 
-/// A round + after the last lane; it opens into a name field.
 private struct AddLaneColumn: View {
     let model: AppModel
     @ViewState private var isEditing = false
@@ -416,7 +402,6 @@ private struct LaneWidthKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The width every lane uses right now, so the board fits the window when it can.
     var laneWidth: CGFloat {
         get { self[LaneWidthKey.self] }
         set { self[LaneWidthKey.self] = newValue }

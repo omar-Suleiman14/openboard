@@ -1,5 +1,3 @@
-// The theme editor from the app, working on the page: the same math as ThemeEditor.swift and
-// SpaceTheme.swift, drawn over a small OpenBoard window that wears the result.
 (() => {
   const root = document.getElementById("theme-stage");
   if (!root) return;
@@ -32,7 +30,6 @@
     page: 0,
   };
 
-  // Color math -----------------------------------------------------------------
   const rgb = ({ h, s, b }) => {
     const i = Math.floor(h * 6), f = h * 6 - i, p = b * (1 - s), q = b * (1 - f * s), t = b * (1 - (1 - f) * s);
     return [[b, t, p], [q, b, p], [p, b, t], [p, q, b], [t, p, b], [b, p, q]][((i % 6) + 6) % 6].map((v) => Math.round(v * 255));
@@ -48,7 +45,6 @@
   };
   const size = () => ({ w: field.clientWidth, h: field.clientHeight });
   const radiusOf = ({ w, h }) => Math.min(w, h) / 2 - 18;
-  // The angle around the center picks the hue, the distance from it the saturation.
   const hsbAt = (x, y, sz) => {
     const dx = x - sz.w / 2, dy = y - sz.h / 2;
     let h = Math.atan2(dy, dx) / (2 * Math.PI);
@@ -60,7 +56,6 @@
     return { x: sz.w / 2 + Math.cos(a) * r, y: sz.h / 2 + Math.sin(a) * r };
   };
 
-  // Drawing ----------------------------------------------------------------------
   function drawDots() {
     const sz = size(), scale = devicePixelRatio || 1;
     canvas.width = sz.w * scale;
@@ -100,7 +95,6 @@
     dial.setAttribute("aria-valuenow", Math.round(state.grain * 100));
     modeButtons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === state.mode)));
 
-    // The window, as SpaceTheme draws it: a base as solid as the intensity, the gradient over it.
     const dark = state.mode === "auto" ? systemDark.matches : state.mode === "dark";
     const stops = state.handles.length === 1 ? [state.handles[0], state.handles[0]] : state.handles;
     const strength = (0.25 + 0.55 * state.intensity) * (dark ? 0.8 : 1);
@@ -125,7 +119,6 @@
     }));
   }
 
-  // Dragging -----------------------------------------------------------------------
   function dragOn(el, onMove, onStart) {
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -141,12 +134,10 @@
   }
 
   let dragging = 0;
-  // In the element's own pixels, so it holds while the editor is drawn scaled
   const local = (e, el) => { const r = el.getBoundingClientRect(); const k = el.clientWidth / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }; };
   dragOn(field, (e) => {
     const sz = size(), p = local(e, field), to = hsbAt(p.x, p.y, sz);
     if (dragging === 0) {
-      // The big handle turns the whole set, so the colors stay in harmony.
       const first = state.handles[0], dh = to.h - first.h, ds = to.s - first.s;
       state.handles = state.handles.map((c, i) => i === 0 ? { ...to, b: c.b } : { h: (c.h + dh + 1) % 1, s: Math.min(1, Math.max(0, c.s + ds)), b: c.b });
     } else {
@@ -174,7 +165,7 @@
   const setGrain = (v) => { state.grain = Math.min(1, Math.max(0, v)); render(); };
   dragOn(dial, (e) => {
     const p = local(e, dial), r = dial.clientWidth / 2;
-    let deg = Math.atan2(p.x - r, -(p.y - r)) * 180 / Math.PI; // 0 at the top, clockwise
+    let deg = Math.atan2(p.x - r, -(p.y - r)) * 180 / Math.PI;
     deg = Math.max(-150, Math.min(150, deg));
     setGrain((deg + 150) / 300);
   });
@@ -183,7 +174,6 @@
     if (e.key === "ArrowLeft" || e.key === "ArrowDown") { setGrain(state.grain - 0.05); e.preventDefault(); }
   });
 
-  // Buttons --------------------------------------------------------------------------
   addButton.addEventListener("click", () => {
     if (state.handles.length >= 3) return;
     const last = state.handles[state.handles.length - 1];

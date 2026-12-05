@@ -15,7 +15,6 @@ enum DataTransfer {
         }
     }
 
-    /// One project, in the same file format, so it can be imported into another store.
     static func exportProject(_ project: Project, from model: AppModel) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]

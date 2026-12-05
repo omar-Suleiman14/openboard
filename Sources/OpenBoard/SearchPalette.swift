@@ -1,10 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// ⌘K: searches every active project for projects, work items, and modules (ranking lives in
-/// Rust, `search.rs`), and runs commands like Arc's Command Bar (`PaletteCommand`): "move", "new",
-/// "hide sidebar", "set priority"... Up and Down move, Return opens or runs, Escape closes. With nothing
-/// typed it lists the projects, so ⌘K also works as a project switcher.
 struct SearchPalette: View {
     @Bindable var model: AppModel
     @ViewState private var results: [SearchItem] = []
@@ -119,11 +115,9 @@ struct SearchPalette: View {
             ? commands.filter { $0.id == "new-task" || $0.id == "new-project" }
             : Array(commands.filter { $0.matches(words) }.prefix(8))
         results += matching.map(SearchItem.command)
-        // A query that starts like a command ("move", "new", "hide") lists the actions first.
         actionsFirst = !words.isEmpty && matching.contains { command in
             command.title.lowercased().split(separator: " ").first?.hasPrefix(words[0]) == true
         }
-        // Keyboard order follows the sections on screen.
         results.sort { order(of: $0.section) < order(of: $1.section) }
         highlighted = results.first?.id
     }

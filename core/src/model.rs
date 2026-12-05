@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 
-/// The category of a lane. A task's status is always the status of the lane it sits in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum TaskStatus {
@@ -17,7 +16,6 @@ pub enum TaskStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum Priority {
-    /// Files from before format version 3 call this "normal".
     #[serde(rename = "none", alias = "normal")]
     NoPriority,
     Low,
@@ -36,25 +34,25 @@ pub struct Project {
     pub archived: bool,
     pub sort_order: i64,
     pub created_at: i64,
-    /// Short uppercase prefix for task ids, like `WEB` in `WEB-12`.
+
     #[serde(default)]
     pub key: String,
-    /// SF Symbol name chosen in the app.
+
     #[serde(default)]
     pub icon: String,
-    /// Color token chosen in the app, like `indigo`.
+
     #[serde(default)]
     pub color: String,
-    /// Up to three `#RRGGBB` colors for the window gradient. Empty uses the project color.
+
     #[serde(default)]
     pub theme_colors: Vec<String>,
-    /// Whether the sidebar follows the system appearance or stays light or dark for this project.
+
     #[serde(default)]
     pub theme_mode: ThemeMode,
-    /// How strongly the theme tints the window, 0 to 100.
+
     #[serde(default = "default_theme_intensity")]
     pub theme_intensity: i64,
-    /// Grain texture over the theme, 0 (none) to 100.
+
     #[serde(default)]
     pub theme_grain: i64,
 }
@@ -103,7 +101,6 @@ impl FromSql for ThemeMode {
     }
 }
 
-/// What a sidebar pin points at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum PinKind {
@@ -112,7 +109,6 @@ pub enum PinKind {
     Module,
 }
 
-/// A task, cycle, or module pinned to the top of its project's sidebar page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct Pin {
     pub id: String,
@@ -122,7 +118,6 @@ pub struct Pin {
     pub sort_order: i64,
 }
 
-/// Theme colors as stored: `#RRGGBB` in upper case, at most three.
 pub(crate) fn normalized_theme_colors(colors: &[String]) -> Result<Vec<String>, CoreError> {
     if colors.len() > MAX_THEME_COLORS {
         return Err(CoreError::invalid(format!("A theme has at most {MAX_THEME_COLORS} colors.")));
@@ -151,7 +146,6 @@ pub enum TaskKind {
     Improvement,
 }
 
-/// A time box for a project, from `start_date` to `end_date` inclusive (both `YYYY-MM-DD`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct Cycle {
     pub id: String,
@@ -162,7 +156,6 @@ pub struct Cycle {
     pub sort_order: i64,
 }
 
-/// A larger piece of work inside a project that groups tasks, like an epic.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct Module {
     pub id: String,
@@ -195,10 +188,10 @@ pub struct Lane {
 pub struct TaskItem {
     pub id: String,
     pub project_id: String,
-    /// Empty in files exported before lanes existed; import then picks a lane by status.
+
     #[serde(default)]
     pub lane_id: String,
-    /// Per-project sequence number, shown as `KEY-number`. Never reused.
+
     #[serde(default)]
     pub number: i64,
     pub title: String,
@@ -206,7 +199,7 @@ pub struct TaskItem {
     pub notes: String,
     pub status: TaskStatus,
     pub priority: Priority,
-    /// Calendar date as `YYYY-MM-DD`, with no time zone.
+
     #[serde(default)]
     pub due_date: Option<String>,
     pub sort_order: i64,
@@ -221,19 +214,16 @@ pub struct TaskItem {
     pub cycle_id: Option<String>,
     #[serde(default)]
     pub module_id: Option<String>,
-    /// When the task was archived: hidden from the board, lists, and search, and kept until restored.
+
     #[serde(default)]
     pub archived_at: Option<i64>,
 }
 
-/// One change to a task, for its history: which field, from what, to what, and when. Values are the
-/// text people see (lane and label names, "High", a date), so the history reads the same after the
-/// things it names are renamed or deleted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct TaskChange {
     pub task_id: String,
     pub at: i64,
-    /// `created`, `title`, `notes`, `status`, `type`, `priority`, `due date`, `module`, `labels`, `cycle`.
+
     pub field: String,
     #[serde(default)]
     pub old_value: String,
@@ -241,15 +231,14 @@ pub struct TaskChange {
     pub new_value: String,
 }
 
-/// Everything a project starts with, from the New Project form in the sidebar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct NewProject {
     pub name: String,
-    /// Empty picks a free key from the name.
+
     pub key: String,
-    /// Empty uses the default icon.
+
     pub icon: String,
-    /// Empty takes the next color in the rotation.
+
     pub color: String,
     pub theme_colors: Vec<String>,
     pub theme_mode: ThemeMode,
@@ -275,7 +264,6 @@ impl NewProject {
 pub(crate) const PROJECT_COLORS: [&str; 8] = ["indigo", "blue", "teal", "green", "orange", "pink", "purple", "red"];
 pub(crate) const DEFAULT_PROJECT_ICON: &str = "folder";
 
-/// Initials of a multi-word name, else the first three letters: "Personal Website" -> "PW", "Website" -> "WEB".
 pub(crate) fn suggested_key(name: &str) -> String {
     let words: Vec<&str> = name.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
     let raw: String = match words.as_slice() {
@@ -332,7 +320,6 @@ impl TaskStatus {
 }
 
 impl TaskItem {
-    /// Moving into Done stamps the completion time; moving out of Done clears it.
     pub(crate) fn with_status(self, status: TaskStatus) -> Self {
         let completed_at = match (self.status, status) {
             (TaskStatus::Done, TaskStatus::Done) => self.completed_at,
@@ -344,7 +331,6 @@ impl TaskItem {
 }
 
 impl Priority {
-    /// How the history shows it.
     pub(crate) fn display(self) -> &'static str {
         match self {
             Self::NoPriority => "No priority",

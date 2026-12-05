@@ -1,17 +1,9 @@
 #if TEST_TOOLS
-// Only in builds with test tools (./build.sh); shipped builds (--dmg) leave it out.
 import AppKit
 import Darwin
 import OpenBoardCore
 
-/// With `APP_STRESS=<rounds>` and a store in /tmp (`tools/stress.sh`), repeats actions on every project
-/// and logs memory after each round, so a leak shows as a number that keeps climbing.
-///
-/// - `APP_STRESS_ONLY=pager,select` runs only the named actions; without it, the everyday ones run.
-/// - `APP_STRESS_VIEWS=1` logs how many AppKit views and layers the window holds at the start.
-/// - `APP_STRESS_HOLD=<seconds>` keeps the app open at the end, to look at it with `heap` or `footprint`.
 enum StressRunner {
-    /// What one action works with: the app, its window, the project being visited, the round.
     struct Context {
         let model: AppModel
         let window: NSWindow
@@ -21,7 +13,6 @@ enum StressRunner {
 
     struct Action {
         let name: String
-        /// Runs in a plain stress run; the others run only when `APP_STRESS_ONLY` names them.
         let isEveryday: Bool
         let run: @MainActor (Context) async -> Void
     }
@@ -122,7 +113,6 @@ enum StressRunner {
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }
 
-    /// Opens something over the window, gives it time to show, closes it, and lets it go.
     static func openAndClose(_ open: () -> Void, close: () -> Void) async {
         open()
         await pause(450)
@@ -139,7 +129,6 @@ enum StressRunner {
         FileHandle.standardError.write(Data((line + "\n").utf8))
     }
 
-    /// How many AppKit views (by class) and layers the window holds: SwiftUI's cost shows up here.
     private static func logViewCensus(_ window: NSWindow) {
         guard let root = window.contentView?.superview else { return }
         var counts: [String: Int] = [:]
@@ -158,8 +147,6 @@ enum StressRunner {
         log("STRESS VIEWS total \(counts.values.reduce(0, +)) views, \(layers) layers: \(top.joined(separator: ", "))")
     }
 
-    /// Footprint is what Activity Monitor shows; malloc in use is what's alive; held is what malloc
-    /// keeps from the system, freed or not.
     private static func memory() -> String {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)

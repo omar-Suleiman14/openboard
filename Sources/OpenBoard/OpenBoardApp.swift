@@ -61,14 +61,12 @@ enum Launch {
 
     private static let testStore: String? = ProcessInfo.processInfo.environment["APP_STORE"]
 
-    /// Test runs (a store in /tmp) get their own, freshly cleared settings, so they never touch the user's.
     static let defaults: UserDefaults = {
         let defaults: UserDefaults
         if let testStore, isTemporary(testStore) {
             let suite = "com.igorsyrbu.openboard.test"
             defaults = UserDefaults(suiteName: suite) ?? .standard
             defaults.removePersistentDomain(forName: suite)
-            // `APP_SET=cardStyle=solid,workLayout=list` starts a test run with other settings.
             for pair in (ProcessInfo.processInfo.environment["APP_SET"] ?? "").split(separator: ",") {
                 let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
                 if parts.count == 2 { defaults.set(parts[1], forKey: parts[0]) }
@@ -84,7 +82,6 @@ enum Launch {
     static func start() -> Launch {
         let environment = ProcessInfo.processInfo.environment
         let path = testStore ?? defaultStorePath()
-        // Data kept under the app's previous name (OpenAgile) comes along the first time.
         if testStore == nil { _ = adoptPreviousData(storePath: path) }
         do {
             let store = try ProjectStore.open(path: path)
@@ -104,14 +101,12 @@ enum Launch {
         }
     }
 
-    /// Started on a store in /tmp: tests, seed data, and snapshots.
     static var isTest: Bool { testStore.map(isTemporary) ?? false }
 
     static func isTemporary(_ path: String) -> Bool {
         path.hasPrefix("/tmp/") || path.hasPrefix("/private/tmp/")
     }
 
-    /// Settings kept under the app's previous name (OpenAgile) come along once; ones already set stay.
     private static func adoptPreviousSettings(into defaults: UserDefaults) {
         let adopted = "adoptedPreviousSettings"
         guard !defaults.bool(forKey: adopted),

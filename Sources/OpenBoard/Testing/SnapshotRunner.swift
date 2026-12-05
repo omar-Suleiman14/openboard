@@ -1,9 +1,7 @@
 #if TEST_TOOLS
-// Only in builds with test tools (./build.sh); shipped builds (--dmg) leave it out.
 import AppKit
 import OpenBoardCore
 
-/// With `APP_SNAPSHOT=<folder>`, photographs every page in light and dark mode, then quits.
 enum SnapshotRunner {
     static func runIfRequested(model: AppModel) async {
         guard let folder = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] else { return }
@@ -21,7 +19,6 @@ enum SnapshotRunner {
             exit(1)
         }
         window.setContentSize(NSSize(width: 1500, height: 900))
-        // Liquid Glass doesn't show in a cached window image, so the shots use solid cards.
         model.defaults.set(CardStyle.solid.rawValue, forKey: SettingKey.cardStyle)
         window.makeKeyAndOrderFront(nil)
 
@@ -57,7 +54,6 @@ enum SnapshotRunner {
                 capture(window, to: output.appending(path: "\(page.name)-\(mode).png"))
             }
         }
-        // Switching light and dark makes AppKit lay out the title bar again; the lights must stay put.
         logLights(window, "after light and dark")
         model.clearFilters()
         model.isSearching = false
@@ -111,8 +107,6 @@ enum SnapshotRunner {
         exit(0)
     }
 
-    /// ⌘P opens the list of all projects; typing filters it and Return slides to the match. Logs
-    /// `PROJECTLIST` lines and saves `project-list-light/dark.png`.
     private static func checkProjectList(model: AppModel, window: NSWindow, output: URL) async {
         guard let last = model.projects.last else { return }
         press("p", [.command])
@@ -139,8 +133,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(800))
     }
 
-    /// Opening one thing over the window closes the other: ⌘K and ⌘N swap, and a sheet gives way to
-    /// another sheet. Logs `MODAL` lines with what's open, in the model and on screen.
     private static func checkOneAtATime(model: AppModel, window: NSWindow) async {
         if let project = model.projects.first {
             model.destination = .project(project.id)
@@ -152,7 +144,6 @@ enum SnapshotRunner {
                 model.taskDraft != nil ? "new work item" : nil,
                 model.isManagingProjects ? "manage projects" : nil,
             ].compactMap(\.self)
-            // The sheets differ in width (New work item is 640 points), which tells which one is up.
             let sheet = window.attachedSheet.map { "\(Int($0.frame.width)) wide" } ?? "none"
             log("MODAL \(step) -> open \(open), sheet on screen: \(sheet)")
         }
@@ -175,8 +166,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(600))
     }
 
-    /// The task panel's notes with the caret on one line: that line shows its Markdown, the others
-    /// show formatted. Logs a `MARKDOWN` line and saves `notes-editing-light/dark.png`.
     private static func captureLivePreview(model: AppModel, window: NSWindow, output: URL) async {
         guard let project = model.projects.first,
               let task = model.tasks(forProject: project.id).first(where: { $0.notes.contains("Pick a photo") })
@@ -188,7 +177,6 @@ enum SnapshotRunner {
         func editors(in view: NSView) -> [MarkdownTextView] {
             (view as? MarkdownTextView).map { [$0] } ?? view.subviews.flatMap(editors(in:))
         }
-        // The panel's notes: the editor holding the task's notes.
         guard let content = window.contentView,
               let notes = editors(in: content).first(where: { $0.string == task.notes }) ?? editors(in: content).first
         else {
@@ -203,7 +191,6 @@ enum SnapshotRunner {
             (0..<storage.length).filter { storage.attribute(.markdownHidden, at: $0, effectiveRange: nil) != nil }.count
         } ?? 0
         log("MARKDOWN caret on 'Pick a photo' -> focused \(notes.isFocused), \((notes.string as NSString).length) characters, hidden elsewhere \(hidden), editors \(editors(in: content).count)")
-        // ```java``` on one line reads as inline code: backticks hidden, the word in code type.
         let sample = NSTextStorage(string: "```java```")
         MarkdownStyler.style(sample, active: nil)
         let hiddenTicks = (0..<sample.length).filter { sample.attribute(.markdownHidden, at: $0, effectiveRange: nil) != nil }.count
@@ -220,8 +207,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(400))
     }
 
-    /// Opens a work item in the large sheet, adds to its title, and saves with Return. Logs an `EDIT`
-    /// line and saves `edit-work-item-light/dark.png`.
     private static func checkOpenInSheet(model: AppModel, window: NSWindow, output: URL) async {
         guard let project = model.projects.first,
               let task = model.tasks(forProject: project.id).first(where: { $0.notes.contains("Pick a photo") })
@@ -251,7 +236,6 @@ enum SnapshotRunner {
                 ) { sheet.sendEvent(event) }
             }
         }
-        // The title is focused with its text selected: move to the end, then type.
         key(String(UnicodeScalar(NSDownArrowFunctionKey)!), code: 125)
         for character in " now" { key(String(character)) }
         key("\r", code: 36)
@@ -262,8 +246,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(400))
     }
 
-    /// Types a title into the New work item sheet and presses Return: the work item is created and
-    /// the sheet closes. Logs a `CREATE` line.
     private static func checkReturnCreates(model: AppModel, window: NSWindow) async {
         model.beginNewTask()
         try? await Task.sleep(for: .milliseconds(900))
@@ -294,7 +276,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(400))
     }
 
-    /// Opens ⌘K the way the menu does, logs what holds the keyboard, then searches a few queries.
     private static func checkSearch(model: AppModel, window: NSWindow, output: URL) async {
         NSApp.appearance = NSAppearance(named: .aqua)
         model.destination = .home
@@ -318,7 +299,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(300))
     }
 
-    /// Presses the navigation shortcuts through the main menu and logs what each one changed.
     private static func checkShortcuts(model: AppModel, window: NSWindow) async {
         guard model.projects.count > 2 else { return }
         model.destination = .project(model.projects[0].id)
@@ -363,8 +343,6 @@ enum SnapshotRunner {
         model.selectedTaskID = nil
     }
 
-    /// Rename in place, the icon popover, and Manage Projects with an archived project, through the
-    /// Project menu's shortcuts.
     private static func checkProjectMenu(model: AppModel, window: NSWindow, output: URL) async {
         guard model.projects.count > 2 else { return }
         NSApp.appearance = NSAppearance(named: .aqua)
@@ -420,8 +398,6 @@ enum SnapshotRunner {
         }
     }
 
-    /// Commands in ⌘K, renaming a task on its card, emoji icons, glass cards, the sidebar on the right,
-    /// and the hidden sidebar peeking in.
     private static func checkArcLayout(model: AppModel, window: NSWindow, output: URL) async {
         guard let first = model.projects.first else { return }
         model.destination = .project(first.id)
@@ -479,8 +455,6 @@ enum SnapshotRunner {
         try? await Task.sleep(for: .milliseconds(400))
     }
 
-    /// Runs the bundled `openboard` command against this store, the way an agent would, and checks
-    /// that the app shows the new task without being told.
     private static func checkAgentEdits(model: AppModel) async {
         guard let project = model.projects.first else { return }
         model.destination = .project(project.id)
@@ -503,7 +477,6 @@ enum SnapshotRunner {
         log("AGENT cli exit \(process.terminationStatus) -> app shows it: \(shown.map { "\(model.identifier(of: $0)) \($0.status)" } ?? "no")")
         guard let shown else { return }
 
-        // Archive it, see it in the archive sheet, then restore it.
         model.selectedTaskID = shown.id
         try? await Task.sleep(for: .milliseconds(300))
         if let task = model.selectedTask { model.archiveTask(task) }
@@ -525,16 +498,12 @@ enum SnapshotRunner {
         model.deleteTask(shown)
     }
 
-    /// Width of the sidebar, or 0 when it is hidden.
     private static func sidebarWidth(_ model: AppModel) -> Int {
         return model.isSidebarVisible ? Int(model.defaults.double(forKey: SettingKey.sidebarWidth)) : 0
     }
 
-    /// Sends a key press through the main menu, as the keyboard would.
     static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags, keyCode: UInt16 = 0) {
-        // A real Shift key press carries the shifted character ("A" for ⇧⌘A).
         let typed = modifiers.contains(.shift) ? key.uppercased() : key
-        // The app may not be frontmost while another app has focus; the visible main window still takes the key.
         guard let window = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }),
               let event = NSEvent.keyEvent(
                   with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -542,7 +511,6 @@ enum SnapshotRunner {
                   isARepeat: false, keyCode: keyCode
               )
         else { return }
-        // AppKit updates menus before matching a real key press; SwiftUI refreshes its items then.
         func update(_ menu: NSMenu) {
             menu.delegate?.menuNeedsUpdate?(menu)
             menu.update()
@@ -553,9 +521,6 @@ enum SnapshotRunner {
         log("KEY \(modifiers.contains(.control) ? "⌃" : "")\(modifiers.contains(.option) ? "⌥" : "")\(modifiers.contains(.shift) ? "⇧" : "")\(modifiers.contains(.command) ? "⌘" : "")\(key): handled \(handled)")
     }
 
-    /// Holds the sidebar halfway between the first two projects, so the shot shows both pages and the
-    /// blended theme, then the second project after the slide settles.
-    /// The "+" page past the last project, the New Project form with a theme, Cancel, and Create.
     private static func checkNewProject(model: AppModel, window: NSWindow, output: URL) async {
         guard let last = model.projects.last else { return }
         let pager = model.pager
@@ -644,8 +609,6 @@ enum SnapshotRunner {
         }
     }
 
-    /// Drives drags through the board's drag controller and logs how far each landed card ends up from
-    /// where the lifted card settled. More than a point shows as a jump on release.
     private static func checkDrops(model: AppModel, window: NSWindow, output: URL) async {
         guard let project = model.projects.first else { return }
         NSApp.appearance = NSAppearance(named: .aqua)
@@ -738,7 +701,6 @@ enum SnapshotRunner {
         }
     }
 
-    /// A to-do card lifted over the first in-progress lane, so the shot shows both outlines.
     private static func sampleDrag(in model: AppModel) -> DraggedTask? {
         guard let lane = model.lanes.first(where: { $0.status == .doing }),
               let task = model.tasks.first(where: { $0.status == .todo && $0.projectId == lane.projectId })
@@ -763,8 +725,6 @@ enum SnapshotRunner {
         }
     }
 
-    /// Logs `WINDOW` with where the traffic lights sit: the close button's center from the window's
-    /// top left, and the sidebar button's center, which should share its line.
     static func logLights(_ window: NSWindow, _ step: String) {
         guard let close = window.standardWindowButton(.closeButton), let superview = close.superview else { return }
         let frame = superview.convert(close.frame, to: nil)

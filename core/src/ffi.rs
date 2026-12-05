@@ -1,20 +1,3 @@
-//! The C ABI the Windows app (C#, `windows/src/OpenBoard.Core/Native.cs`) uses to reach the store.
-//!
-//! The Swift app goes through UniFFI. C# has no UniFFI generator that keeps up with it, so this is a
-//! small, fixed C surface instead, with JSON as the wire format: every model already serializes with
-//! serde, so a new store method needs one line in [`dispatch`] and nothing else changes shape.
-//!
-//! Safety rules, kept by every function here:
-//! - No panic crosses the boundary: each entry point runs inside `catch_unwind` and reports a panic
-//!   as an error value.
-//! - Null pointers and strings that aren't UTF-8 are errors, never undefined behavior.
-//! - Strings returned to the caller are owned by Rust and must go back through [`ob_string_free`];
-//!   a store handle from [`ob_store_open`] goes back through [`ob_store_close`], once.
-//!
-//! A call answers `{"ok": <value>}` or `{"error": {"kind": "...", "message": "..."}}`. Kinds are
-//! `storage`, `not_found`, `invalid_input`, `import` (the [`CoreError`] cases), and `bad_call` for a
-//! method or argument the bridge doesn't know.
-
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -27,10 +10,8 @@ use crate::model::{Cycle, Module, NewProject, PinKind, Project, TaskItem, TaskLa
 use crate::store::ProjectStore;
 use crate::transfer::ImportMode;
 
-/// Bumped when a function here changes signature or a call changes meaning.
 pub const ABI_VERSION: u32 = 1;
 
-/// An open store, as the caller holds it.
 pub struct StoreHandle {
     store: Arc<ProjectStore>,
 }
@@ -40,16 +21,9 @@ pub extern "C" fn ob_abi_version() -> u32 {
     ABI_VERSION
 }
 
-/// Opens or creates the store at `path`. Returns null and sets `*error` (when `error` isn't null) to
-/// an owned message on failure.
-///
-/// # Safety
-/// `path` must be null or a NUL-terminated string; `error` must be null or point to writable memory
-/// for one pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ob_store_open(path: *const c_char, error: *mut *mut c_char) -> *mut StoreHandle {
     let opened = catch_unwind(|| {
-        // SAFETY: the caller passes null or a NUL-terminated string.
         let path = unsafe { text(path) }.map_err(|message| CoreError::InvalidInput { message })?;
         ProjectStore::open(path)
     });
@@ -59,30 +33,18 @@ pub unsafe extern "C" fn ob_store_open(path: *const c_char, error: *mut *mut c_c
         Err(_) => "The store panicked while opening.".to_string(),
     };
     if !error.is_null() {
-        // SAFETY: the caller passes null or a pointer to writable memory for one pointer.
         unsafe { *error = owned(failure) };
     }
     std::ptr::null_mut()
 }
 
-/// Closes a store from [`ob_store_open`]. Null is ignored.
-///
-/// # Safety
-/// `handle` must be null or a handle from [`ob_store_open`] that hasn't been closed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ob_store_close(handle: *mut StoreHandle) {
     if !handle.is_null() {
-        // SAFETY: the handle came from `Box::into_raw` in `ob_store_open` and is closed once.
         let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(handle) })));
     }
 }
 
-/// Runs one store method with JSON arguments (an object, or null for none) and returns the JSON
-/// answer described in the module docs. Never returns null.
-///
-/// # Safety
-/// `handle` must be null or a live handle from [`ob_store_open`]; `method` and `arguments` must be
-/// null or NUL-terminated strings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ob_store_call(
     handle: *const StoreHandle,
@@ -93,9 +55,7 @@ pub unsafe extern "C" fn ob_store_call(
         if handle.is_null() {
             return bad_call("The store is not open.");
         }
-        // SAFETY: a non-null handle is live, per the contract above.
         let store = unsafe { &(*handle).store };
-        // SAFETY: the caller passes null or NUL-terminated strings.
         let (method, arguments) = match unsafe { (text(method), optional_text(arguments)) } {
             (Ok(method), Ok(arguments)) => (method, arguments),
             (Err(message), _) | (_, Err(message)) => return bad_call(&message),
@@ -110,48 +70,32 @@ pub unsafe extern "C" fn ob_store_call(
     owned(answer.to_string())
 }
 
-/// Frees a string this library returned. Null is ignored.
-///
-/// # Safety
-/// `value` must be null or a string from this library that hasn't been freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ob_string_free(value: *mut c_char) {
     if !value.is_null() {
-        // SAFETY: the string came from `CString::into_raw` in `owned` and is freed once.
         let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { CString::from_raw(value) })));
     }
 }
 
-/// The store the app and the `openboard` command use when no other is given, for this platform.
 #[unsafe(no_mangle)]
 pub extern "C" fn ob_default_store_path() -> *mut c_char {
     owned(crate::cli::default_store_path().to_string_lossy().into_owned())
 }
 
-/// Copies data kept under the app's previous name next to `path` when there is no store there yet.
-/// Returns 1 when it copied, 0 otherwise (including on any error).
-///
-/// # Safety
-/// `path` must be null or a NUL-terminated string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ob_adopt_previous_data(path: *const c_char) -> i32 {
-    catch_unwind(|| {
-        // SAFETY: the caller passes null or a NUL-terminated string.
-        match unsafe { text(path) } {
-            Ok(path) => i32::from(crate::previous::adopt_data(std::path::Path::new(&path)).unwrap_or(false)),
-            Err(_) => 0,
-        }
+    catch_unwind(|| match unsafe { text(path) } {
+        Ok(path) => i32::from(crate::previous::adopt_data(std::path::Path::new(&path)).unwrap_or(false)),
+        Err(_) => 0,
     })
     .unwrap_or(0)
 }
 
-/// The agent guide (`openboard help`), for the app's Help menu.
 #[unsafe(no_mangle)]
 pub extern "C" fn ob_guide() -> *mut c_char {
     owned(crate::agent::guide().to_string())
 }
 
-/// Runs `method` on `store`: the same answer [`ob_store_call`] returns, as a value.
 pub fn call(store: &Arc<ProjectStore>, method: &str, arguments: &Value) -> Value {
     match dispatch(store, method, arguments) {
         Ok(Ok(value)) => json!({ "ok": value }),
@@ -168,8 +112,6 @@ pub fn call(store: &Arc<ProjectStore>, method: &str, arguments: &Value) -> Value
     }
 }
 
-/// The outer `Result` is a bad call (unknown method, missing or malformed argument); the inner one is
-/// the store's own answer.
 fn dispatch(store: &ProjectStore, method: &str, args: &Value) -> Result<Result<Value, CoreError>, String> {
     let a = Args(args);
     Ok(match method {
@@ -256,7 +198,6 @@ fn bad_call(message: &str) -> Value {
     json!({ "error": { "kind": "bad_call", "message": message } })
 }
 
-/// A C string handed to the caller; NUL bytes inside (impossible in JSON, possible in a path) are dropped.
 fn owned(value: String) -> *mut c_char {
     let value = CString::new(value).unwrap_or_else(|error| {
         let mut bytes = error.into_vec();
@@ -266,20 +207,14 @@ fn owned(value: String) -> *mut c_char {
     value.into_raw()
 }
 
-/// # Safety
-/// `value` must be null or a NUL-terminated string.
 unsafe fn text(value: *const c_char) -> Result<String, String> {
-    // SAFETY: forwarded from the caller.
     unsafe { optional_text(value) }?.ok_or_else(|| "A required string was null.".to_string())
 }
 
-/// # Safety
-/// `value` must be null or a NUL-terminated string.
 unsafe fn optional_text(value: *const c_char) -> Result<Option<String>, String> {
     if value.is_null() {
         return Ok(None);
     }
-    // SAFETY: the caller passes a NUL-terminated string.
     let value = unsafe { CStr::from_ptr(value) };
     value.to_str().map(|text| Some(text.to_string())).map_err(|_| "A string was not UTF-8.".to_string())
 }

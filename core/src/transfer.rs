@@ -11,19 +11,14 @@ use crate::model::{
 };
 
 const FORMAT: &str = "openboard";
-/// Version 2 added lanes, version 3 project keys, task numbers, labels, and five priorities,
-/// version 4 task types, cycles, and modules, version 5 project themes, version 6 sidebar pins, version 7 task history, version 8 archived tasks.
-/// Older files still import:
-/// tasks land in lanes by status and get keys and numbers on the way in, and projects get the
-/// default theme.
+
 const VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 #[serde(rename_all = "lowercase")]
 pub enum ImportMode {
-    /// Deletes everything in the store, then loads the file.
     Replace,
-    /// Adds items from the file and overwrites items that have the same id.
+
     Merge,
 }
 
@@ -58,7 +53,6 @@ pub(crate) fn export(connection: &Connection) -> Result<String, CoreError> {
     export_projects(connection, None)
 }
 
-/// Writes the same file shape with only `project_id` in it, so it imports like any other export.
 pub(crate) fn export_project(connection: &Connection, project_id: &str) -> Result<String, CoreError> {
     db::project(connection, project_id)?;
     export_projects(connection, Some(project_id))
@@ -102,7 +96,6 @@ pub(crate) fn import(connection: &mut Connection, json: &str, mode: ImportMode) 
         let wanted = normalized_key(&project.key).unwrap_or_else(|_| suggested_key(&project.name));
         let placed = Project {
             key: db::unique_key(&transaction, &wanted, &project.id)?,
-            // Version 8 files can mean no icon by an empty one; older ones never left it empty on purpose.
             icon: if file.version >= 8 {
                 project.icon.trim().to_string()
             } else {
@@ -159,7 +152,6 @@ pub(crate) fn import(connection: &mut Connection, json: &str, mode: ImportMode) 
         }
     }
 
-    // Numbered tasks first, so tasks from older files get numbers above every number already in use.
     let (numbered, unnumbered): (Vec<&TaskItem>, Vec<&TaskItem>) = file.tasks.iter().partition(|t| t.number > 0);
     for task in &numbered {
         place_task(&transaction, task, task.number)?;
@@ -172,7 +164,6 @@ pub(crate) fn import(connection: &mut Connection, json: &str, mode: ImportMode) 
         let number = db::take_task_number(&transaction, &task.project_id)?;
         place_task(&transaction, task, number)?;
     }
-    // History of tasks in the file replaces what the store had for them.
     let with_history: HashSet<&str> = file.history.iter().map(|change| change.task_id.as_str()).collect();
     for task_id in &with_history {
         if db::task(&transaction, task_id).is_ok() {
@@ -184,8 +175,6 @@ pub(crate) fn import(connection: &mut Connection, json: &str, mode: ImportMode) 
             db::record_change(&transaction, change)?;
         }
     }
-    // A pin whose item is missing or in another project is dropped, not an error. A pin for an item
-    // that already has one replaces it.
     for pin in &file.pins {
         if db::project_of_item(&transaction, pin.kind, &pin.item_id).is_ok_and(|project| project == pin.project_id) {
             if let Some(existing) = db::pin_for_item(&transaction, pin.kind, &pin.item_id)?
@@ -229,7 +218,6 @@ fn non_empty_or(value: &str, fallback: &str) -> String {
     if value.trim().is_empty() { fallback.to_string() } else { value.to_string() }
 }
 
-/// The task's own lane when it exists in the same project, else the first lane with the task's status.
 fn lane_for(connection: &Connection, task: &TaskItem) -> Result<Lane, CoreError> {
     if let Ok(lane) = db::lane(connection, &task.lane_id)
         && lane.project_id == task.project_id
@@ -248,7 +236,6 @@ fn lane_for(connection: &Connection, task: &TaskItem) -> Result<Lane, CoreError>
 }
 
 fn validate(file: &ExportFile) -> Result<(), CoreError> {
-    // Files exported under the app's previous name still import.
     if file.format != FORMAT && file.format != crate::previous::EXPORT_FORMAT {
         return Err(CoreError::import(format!("Unknown file format '{}'.", file.format)));
     }

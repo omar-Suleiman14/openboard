@@ -127,7 +127,6 @@ private struct AppearanceSettings: View {
     }
 }
 
-/// The frame around the page: on or off, its width and corners, and full screen.
 private struct PageFrameSection: View {
     @AppStorage(SettingKey.pageFrame) private var showsFrame = true
     @AppStorage(SettingKey.pageFrameWidth) private var frameWidth = PageFrame.defaultWidth

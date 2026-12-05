@@ -26,18 +26,14 @@ struct DraggedTask: Equatable {
     let taskID: String
     let height: CGFloat
     var target: DropTarget?
-    /// Released: the lifted card is gliding home and the real card waits, unseen, in its final spot.
     var isLanding = false
 }
 
-/// The lane under a dragged card, and where the card would land among that lane's other cards.
 struct DropTarget: Equatable {
     let laneID: String
     let slot: Int
 }
 
-/// What the work item sheet edits: a new work item before it exists, or an existing one opened from
-/// the task panel (`editingTaskID`).
 struct TaskDraft: Identifiable {
     let id = UUID()
     var projectID: String
@@ -49,7 +45,6 @@ struct TaskDraft: Identifiable {
     var labelIDs: Set<String> = []
     var dueDate: String?
     var moduleID: String?
-    /// The work item being edited; `nil` for a new one.
     var editingTaskID: String?
 }
 
@@ -70,14 +65,11 @@ final class AppModel {
     let defaults: UserDefaults
 
     private(set) var projects: [Project] = []
-    /// Lanes of the selected project, backlog first.
     private(set) var lanes: [Lane] = []
     private(set) var labels: [TaskLabel] = []
     private(set) var modules: [Module] = []
-    /// Tasks of the selected project, or of every active project on Home.
     private(set) var tasks: [TaskItem] = []
     private var tasksByLane: [String: [TaskItem]] = [:]
-    /// Sidebar pins of every active project.
     private(set) var pinsByProject: [String: [Pin]] = [:]
 
     var destination: Destination? = .home {
@@ -103,15 +95,12 @@ final class AppModel {
     var selectedTaskID: String? {
         didSet { if renamingTaskID != nil && renamingTaskID != selectedTaskID { renamingTaskID = nil } }
     }
-    /// The task whose title is being edited in place on its card or row.
     var renamingTaskID: String?
     var addingTaskInLaneID: String?
     var dragging: DraggedTask?
-    /// The task that was just dropped; its card skips the move animation for a moment.
     var settlingTaskID: String?
     @ObservationIgnored let boardDrag = BoardDrag()
     @ObservationIgnored let pager = SpacePager()
-    /// The project the sidebar showed last, kept while Home is open.
     private var lastSpaceID: String?
 
     var priorityFilter: Set<Priority> = []
@@ -121,9 +110,6 @@ final class AppModel {
 
     var isSidebarVisible = true
 
-    // Things that open over the window: the search bar, sheets, popovers, and prompts. Only one is
-    // open at a time: opening one closes the rest (see `opened`), so ⌘K over the New work item sheet,
-    // or ⌘N over search, swaps one for the other.
 
     var isSearching = false {
         didSet {
@@ -134,28 +120,21 @@ final class AppModel {
     var taskDraft: TaskDraft? {
         didSet { if taskDraft != nil { opened(.newTask) } }
     }
-    /// The project being set up on the sidebar's New Project page. Saved only by Create.
     var projectDraft: Project?
-    /// Whether the key on the New Project page was typed rather than suggested from the name.
     var draftKeyEdited = false
-    /// The project whose theme editor is open beside the sidebar.
     var themeEditorProjectID: String? {
         didSet { if themeEditorProjectID != nil { opened(.themeEditor) } }
     }
-    /// The project whose name is being edited in place in the sidebar.
     var renamingProjectID: String?
-    /// The project whose icon popover is open beside the sidebar.
     var iconEditorProjectID: String? {
         didSet { if iconEditorProjectID != nil { opened(.iconEditor) } }
     }
     var isManagingProjects = false {
         didSet { if isManagingProjects { opened(.manageProjects) } }
     }
-    /// The list of all projects, a popover over the sidebar's bottom bar.
     var isShowingProjectList = false {
         didSet { if isShowingProjectList { opened(.projectList) } }
     }
-    /// The project whose archived work items are listed in a sheet.
     var archiveProjectID: String? {
         didSet { if archiveProjectID != nil { opened(.archive) } }
     }
@@ -199,9 +178,6 @@ final class AppModel {
 
     @ObservationIgnored private var seenDataVersion: Int64 = 0
 
-    /// The `openboard` command and agents write to the same store. Once a second, if another connection
-    /// committed since the last look, reload, unless a card is being dragged or a title edited; those
-    /// pick the change up on the next tick.
     private func watchOutsideChanges() {
         seenDataVersion = (try? store.dataVersion()) ?? 0
         Task { [weak self] in
@@ -221,7 +197,6 @@ final class AppModel {
         return projects.first { $0.id == id }
     }
 
-    /// The project whose page the sidebar shows, like the current Space in Arc. Home keeps the last one.
     var spaceID: String? {
         if case .project(let id) = destination { return id }
         if let lastSpaceID, projects.contains(where: { $0.id == lastSpaceID }) { return lastSpaceID }
@@ -232,7 +207,6 @@ final class AppModel {
         spaceID.flatMap(project(withID:))
     }
 
-    /// The task panel shows beside the page while a work item is selected on the Board tab.
     var showsInspector: Bool {
         guard case .project = destination else { return false }
         return projectTab == .workItems && selectedTask != nil
@@ -258,7 +232,6 @@ final class AppModel {
         tasksByLane[lane.id] ?? []
     }
 
-    /// The lane's tasks that pass the filters; Done lanes also hide tasks finished before `doneCutoff`.
     func visibleTasks(in lane: Lane, doneCutoff: Int64? = nil) -> [TaskItem] {
         tasks(in: lane).filter { task in
             guard matchesFilters(task) else { return false }
@@ -315,7 +288,6 @@ final class AppModel {
         reloadPins()
     }
 
-    /// Deleting a task or module drops its pin in the store, so this runs after every reload.
     func reloadPins() {
         var loaded: [String: [Pin]] = [:]
         for project in projects {
@@ -377,7 +349,6 @@ final class AppModel {
         }
     }
 
-    /// Opens a task from anywhere (Home, search): its project's work items, with the task in the inspector.
     func open(_ task: TaskItem) {
         destination = .project(task.projectId)
         projectTab = .workItems
@@ -385,7 +356,6 @@ final class AppModel {
         selectedTaskID = task.id
     }
 
-    // MARK: Filters
 
     var hasActiveFilters: Bool {
         !priorityFilter.isEmpty || !labelFilter.isEmpty || !kindFilter.isEmpty || moduleFilter != nil
@@ -406,7 +376,6 @@ final class AppModel {
         return true
     }
 
-    /// Shows the work items of one module or label.
     func showWorkItems(module: Module? = nil, label: TaskLabel? = nil) {
         clearFilters()
         moduleFilter = module?.id
@@ -414,39 +383,31 @@ final class AppModel {
         projectTab = .workItems
     }
 
-    // MARK: Search
 
     func search(_ query: String) -> [TaskItem] {
         searchAll(query).tasks
     }
 
-    /// Projects, work items, and modules across every active project. See `search.rs`.
     func searchAll(_ query: String) -> SearchResults {
         attempt { try store.search(query: query, limit: 40) }
             ?? SearchResults(projects: [], tasks: [], modules: [])
     }
 
-    // MARK: Local updates
-    // The loaded arrays are only written here and in `reload`, so the board's lane index stays in step.
 
-    /// Shows a changed project (a theme preview) without saving it.
     func replaceLocally(_ project: Project) {
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
         projects[index] = project
     }
 
-    /// Takes the project order the store returned after a move.
     func replaceProjectsLocally(_ projects: [Project]) {
         self.projects = projects
     }
 
-    /// Takes a saved task back from the store.
     func replaceLocally(_ task: TaskItem, at index: Int) {
         tasks[index] = task
         tasksByLane = Dictionary(grouping: tasks, by: \.laneId)
     }
 
-    // MARK: One thing open at a time
 
     enum Presentation {
         case search, newTask, themeEditor, iconEditor, manageProjects, archive, projectSettings
@@ -455,8 +416,6 @@ final class AppModel {
 
     @ObservationIgnored private var isClosingPresentations = false
 
-    /// Closes everything that's open over the window except `kept`, which just opened. (An error
-    /// alert isn't closed: it reports something that already happened.)
     private func opened(_ kept: Presentation) {
         guard !isClosingPresentations else { return }
         isClosingPresentations = true
@@ -477,8 +436,6 @@ final class AppModel {
         if kept != .projectList { isShowingProjectList = false }
     }
 
-    /// Runs a store call. A failure is shown to the user (`errorMessage`) and returns nil, so callers
-    /// only handle success. Internal, not private: the `AppModel+…` files use it too.
     @discardableResult
     func attempt<T>(_ operation: () throws -> T) -> T? {
         do {

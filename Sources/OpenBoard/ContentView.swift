@@ -1,9 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The window: the sidebar and the page side by side on one themed background. The page sits on a
-/// rounded card with the theme showing around it (Arc's page frame), so the sidebar and the frame read
-/// as one surface. The window has no title bar; the traffic lights sit over the sidebar.
 struct ContentView: View {
     @Bindable var model: AppModel
     @AppStorage(SettingKey.sidebarWidth) private var sidebarWidth = Sidebar.defaultWidth
@@ -29,9 +26,6 @@ struct ContentView: View {
                     SidebarView(model: model)
                         .frame(width: width)
                         .overlay(alignment: .trailing) {
-                            // On the page's left edge, where the line reads as the edge being dragged.
-                            // The handle's trailing edge starts on the sidebar's; move its middle line
-                            // past the frame onto the page's edge.
                             SidebarResizeHandle(width: $sidebarWidth, verticalInset: inset + cornerRadius)
                                 .offset(x: inset + SidebarResizeHandle.hitWidth / 2)
                         }
@@ -53,7 +47,6 @@ struct ContentView: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
                     .zIndex(2)
                 } else {
-                    // A thin strip along the left edge: pointing at it slides the sidebar in, like Arc.
                     Color.clear
                         .frame(width: 6)
                         .frame(maxHeight: .infinity)
@@ -64,7 +57,6 @@ struct ContentView: View {
         }
         .animation(.snappy(duration: 0.22), value: isPeeking)
         .onChange(of: model.isSidebarVisible) { isPeeking = false }
-        // The traffic lights belong to the sidebar: they hide with it and come back while it peeks.
         .background(WindowControls(isHidden: !model.isSidebarVisible && !isPeeking))
         .background(MainWindowSetup())
         .background { WindowBackground(model: model) }
@@ -98,8 +90,6 @@ struct ContentView: View {
     }
 }
 
-/// The hidden sidebar, slid in over the page while the pointer is on it, with the traffic lights and
-/// its own sidebar button. Leaving it slides it out.
 private struct PeekingSidebar: View {
     let model: AppModel
     let width: CGFloat
@@ -119,7 +109,6 @@ private struct PeekingSidebar: View {
             .onHover { inside in
                 leaveTask?.cancel()
                 guard !inside else { return }
-                // A short grace period, so crossing the gap to a popover or menu doesn't close it.
                 leaveTask = Task {
                     try? await Task.sleep(for: .milliseconds(350))
                     if !Task.isCancelled { dismiss() }
@@ -130,16 +119,11 @@ private struct PeekingSidebar: View {
 
 enum Sidebar {
     static let defaultWidth = 250.0
-    /// Wide enough for long names, never so wide it crowds the board.
     static let widths = 210.0...320.0
-    /// Room for the traffic lights at the top left of the window.
     static let trafficLightsWidth = TrafficLights.center.x + TrafficLights.spacing * 2 + 7 + 12
-    /// The row at the top of the sidebar that the traffic lights and the sidebar button share.
     static let titleBarRowHeight = TrafficLights.center.y * 2
 }
 
-/// The sidebar's material with the current project's theme over it, behind the whole window. Empty
-/// parts of it (the frame around the page) drag the window, as a title bar would.
 private struct WindowBackground: View {
     let model: AppModel
     @AppStorage(SettingKey.themeTint) private var tint: ThemeTint = .window
@@ -159,8 +143,6 @@ private struct WindowBackground: View {
     }
 }
 
-/// The page: Home or a project, on a rounded card inset by the frame width. With the sidebar hidden the
-/// card fills the window; the sidebar peeks in from the left edge.
 private struct PageCard: View {
     @Bindable var model: AppModel
     let inset: CGFloat
@@ -209,13 +191,9 @@ private struct PageCard: View {
     }
 }
 
-/// Drags the sidebar's inner edge to resize it. A thin line shows where to grab while the pointer is
-/// on it or a drag is under way.
 private struct SidebarResizeHandle: View {
-    /// How wide the area that takes the drag is; the line runs down its middle.
     static let hitWidth: CGFloat = 9
     @Binding var width: Double
-    /// Keeps the line on the straight part of the page's edge, clear of its rounded corners.
     var verticalInset: CGFloat = 12
     @ViewState private var startWidth: Double?
     @ViewState private var isHovered = false
@@ -248,7 +226,6 @@ private struct SidebarResizeHandle: View {
     }
 }
 
-/// Shows or hides the sidebar (⌘S).
 struct SidebarToggle: View {
     let model: AppModel
 
@@ -266,7 +243,6 @@ struct SidebarToggle: View {
     }
 }
 
-/// The translucent material AppKit uses behind sidebars.
 private struct SidebarMaterial: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()

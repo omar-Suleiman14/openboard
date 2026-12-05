@@ -1,5 +1,4 @@
 #if TEST_TOOLS
-// Only in builds with test tools (./build.sh); shipped builds (--dmg) leave it out.
 import OpenBoardCore
 
 enum SeedData {

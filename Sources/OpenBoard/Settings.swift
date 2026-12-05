@@ -106,7 +106,6 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         rawValue.prefix(1).uppercased() + rawValue.dropFirst()
     }
 
-    /// `nil` follows the accent color chosen in System Settings.
     var color: Color? {
         switch self {
         case .system: nil
@@ -157,7 +156,6 @@ enum DoneWindow: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Done tasks completed before this moment are hidden from Done lanes.
     var cutoffMillis: Int64? {
         let days: Double? = switch self {
         case .week: 7
@@ -201,7 +199,6 @@ enum WorkLayout: String, CaseIterable, Identifiable {
     }
 }
 
-/// Board cards drawn solid, or as Liquid Glass over the lane.
 enum CardStyle: String, CaseIterable, Identifiable {
     case solid, glass
 
@@ -216,8 +213,6 @@ enum CardStyle: String, CaseIterable, Identifiable {
 }
 
 
-/// The themed frame around the content area, like Arc's page frame: the content sits on a rounded
-/// card and the project's theme shows around it, continuing the sidebar's colors.
 enum PageFrame {
     static let defaultWidth = 8.0
     static let defaultCornerRadius = 10.0
@@ -251,7 +246,6 @@ enum NewTaskPosition: String, CaseIterable, Identifiable {
     }
 }
 
-/// Applies the chosen accent and light or dark mode to a window's content.
 struct Themed: ViewModifier {
     @AppStorage(SettingKey.accent) private var accent: AccentChoice = .blue
     @AppStorage(SettingKey.appearance) private var appearance: AppAppearance = .system

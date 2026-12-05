@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// A project's archived work items, most recently archived first. Restore puts one back in the lane it
-/// left; delete removes it for good.
 struct ArchivedTasksView: View {
     let model: AppModel
     let project: Project

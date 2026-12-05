@@ -1,11 +1,4 @@
 #!/bin/zsh
-# Repeats everyday actions in the installed app on a copy of a store in /tmp and prints memory after
-# each round: footprint (what Activity Monitor shows), malloc in use, and malloc held.
-# Usage: tools/stress.sh [rounds] [actions] [store]
-#   actions: comma list of pager,tabs,select,type,search,sheet (default: all)
-#   store:   a .sqlite to copy (default: the sample data)
-# Extra settings: APP_STRESS_HOLD=<s> keeps the app open at the end (to inspect it with heap or
-# footprint), MallocStackLogging=1 records allocation stacks for malloc_history.
 set -euo pipefail
 name=OpenBoard
 rounds=${1:-20}

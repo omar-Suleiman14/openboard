@@ -1,10 +1,3 @@
-//! What agents use: the `openboard` command and its MCP server (`openboard mcp`) both call `call`
-//! with a tool name and JSON arguments, and get JSON back. Everything goes through `ProjectStore`, so
-//! agents follow the same rules as the app and every edit lands in the task's history.
-//!
-//! Agents name things the way people see them: projects by key (`WEB`), tasks by id (`WEB-12`), lanes
-//! by name or status ("In Progress", "doing"), labels and modules by name.
-
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
@@ -14,24 +7,19 @@ use crate::model::{Lane, Module, Priority, Project, TaskItem, TaskKind, TaskLabe
 use crate::store::ProjectStore;
 
 const AGENTS_MD: &str = include_str!("../../AGENTS.md");
-/// Where the guide ends in `AGENTS.md`; what follows is for people and agents changing OpenBoard's code.
-const GUIDE_END: &str = "<!-- The app's built-in guide";
 
-/// The guide for agents, shown by `openboard help` and sent to MCP clients when they connect: the
-/// first part of `AGENTS.md`, up to its marker line.
+const GUIDE_END: &str = "\n# Working on OpenBoard's code";
+
 pub fn guide() -> &'static str {
     AGENTS_MD.split(GUIDE_END).next().unwrap_or(AGENTS_MD).trim_end()
 }
 
-/// One tool: its name, what it does, and its JSON Schema, for `tools/list`.
 pub struct Tool {
     pub name: &'static str,
     pub description: &'static str,
     pub schema: fn() -> Value,
 }
 
-/// The tools MCP clients see. Deleting is left out on purpose: agents archive, which the user can undo
-/// in the app. The command has `delete` with `--yes`.
 pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_projects",
@@ -130,7 +118,6 @@ pub const TOOLS: &[Tool] = &[
     },
 ];
 
-/// Runs one tool. `delete_task` is here too, for the command; MCP clients don't see it.
 pub fn call(store: &Arc<ProjectStore>, tool: &str, args: &Value) -> Result<Value, CoreError> {
     let args = Args(args.as_object().cloned().unwrap_or_default());
     match tool {
@@ -179,7 +166,6 @@ impl Args {
     }
 }
 
-/// A project with what's needed to read its tasks.
 struct Context {
     project: Project,
     lanes: Vec<Lane>,
@@ -227,7 +213,6 @@ impl Context {
         value
     }
 
-    /// A lane by name ("In Progress") or status word ("doing", "to do", "done").
     fn lane(&self, wanted: &str) -> Result<&Lane, CoreError> {
         let wanted = wanted.trim().to_lowercase();
         if let Some(lane) = self.lanes.iter().find(|lane| lane.name.to_lowercase() == wanted) {
@@ -246,8 +231,6 @@ impl Context {
         })
     }
 
-    /// For filtering: the lane with this name, or every lane with this status ("doing" is In Progress
-    /// and Review).
     fn lanes_matching(&self, wanted: &str) -> Result<Vec<String>, CoreError> {
         let lane = self.lane(wanted)?;
         if lane.name.eq_ignore_ascii_case(wanted.trim()) {
@@ -310,7 +293,6 @@ fn project_by_key(store: &ProjectStore, key: &str) -> Result<Project, CoreError>
         })
 }
 
-/// `WEB-12` → the project's context and the task.
 fn find_task(store: &ProjectStore, id: &str) -> Result<(Context, TaskItem), CoreError> {
     let id = id.trim();
     let (key, number) = id
@@ -362,7 +344,6 @@ fn list_projects(store: &ProjectStore) -> Result<Value, CoreError> {
 fn list_tasks(store: &ProjectStore, args: &Args) -> Result<Value, CoreError> {
     let context = Context::load(store, project_by_key(store, &args.required("project")?)?)?;
     let lanes = args.text("status").filter(|s| !s.is_empty()).map(|s| context.lanes_matching(&s)).transpose()?;
-    // The command sends `labels` (from --label); MCP sends `label`.
     let label_names = args.text("label").filter(|s| !s.is_empty()).map(|s| vec![s]).or_else(|| args.list("labels"));
     let label = label_names.filter(|names| !names.is_empty()).map(|names| context.label_ids(&names)).transpose()?;
     let module = args.text("module").filter(|s| !s.is_empty()).map(|s| context.module_id(&s)).transpose()?.flatten();
@@ -374,7 +355,6 @@ fn list_tasks(store: &ProjectStore, args: &Args) -> Result<Value, CoreError> {
         let archived = store.archived_tasks(context.project.id.clone())?;
         return Ok(json!(archived.iter().map(|task| context.task_json(task, false)).collect::<Vec<_>>()));
     }
-    // Board order: lane by lane, then each lane's order.
     let mut tasks = store.tasks(context.project.id.clone())?;
     tasks.sort_by_key(|task| {
         (context.lanes.iter().position(|lane| lane.id == task.lane_id).unwrap_or(usize::MAX), task.sort_order)
@@ -422,7 +402,6 @@ fn create_task(store: &ProjectStore, args: &Args) -> Result<Value, CoreError> {
         Some(status) => context.lane(&status)?.clone(),
         None => context.lane("todo").or_else(|_| context.lane("backlog"))?.clone(),
     };
-    // Check everything before creating, so a bad label leaves no half-made task behind.
     let labels = args.list("labels").map(|names| context.label_ids(&names)).transpose()?;
     let module = args.text("module").map(|name| context.module_id(&name)).transpose()?.flatten();
     let priority = args.text("priority").map(|p| parse_priority(&p)).transpose()?;
@@ -519,9 +498,6 @@ fn delete_task(store: &ProjectStore, args: &Args) -> Result<Value, CoreError> {
     Ok(json!({ "deleted": id }))
 }
 
-// MARK: MCP
-
-/// Answers one MCP (JSON-RPC 2.0) message. Notifications get no answer.
 pub fn handle_mcp(store: &Arc<ProjectStore>, message: &Value) -> Option<Value> {
     let id = message.get("id").cloned();
     let method = message.get("method").and_then(Value::as_str).unwrap_or("");
@@ -544,7 +520,6 @@ pub fn handle_mcp(store: &Arc<ProjectStore>, message: &Value) -> Option<Value> {
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            // Tool errors are answers the agent can read and fix, not protocol errors.
             let (text, is_error) = if TOOLS.iter().any(|tool| tool.name == name) {
                 match call(store, name, &args) {
                     Ok(value) => (serde_json::to_string_pretty(&value).unwrap_or_default(), false),
@@ -565,20 +540,15 @@ pub fn handle_mcp(store: &Arc<ProjectStore>, message: &Value) -> Option<Value> {
     })
 }
 
-// MARK: Command line
-
-/// What a command line asks for.
 #[derive(Debug, PartialEq)]
 pub enum Command {
     Help,
     Mcp,
     Tool(&'static str, Value),
-    /// Delete needs `--yes`; without it the command explains instead.
+
     Refused(String),
 }
 
-/// Turns `openboard edit WEB-12 --title X --add-label Bug` into a tool and its arguments. `--store`
-/// is taken out before this.
 pub fn parse_command(args: &[String]) -> Result<Command, CoreError> {
     let Some((command, rest)) = args.split_first() else { return Ok(Command::Help) };
     let mut positional = Vec::new();
@@ -851,7 +821,6 @@ mod tests {
         );
 
         run(&store, "create_task", json!({ "project": "WEB", "title": "Keep" })).unwrap();
-        // Archive hides it, get_task still finds it, restore brings it back.
         assert_eq!(run(&store, "archive_task", json!({ "id": "WEB-1" })).unwrap()["archived"], true);
         assert!(run(&store, "list_tasks", json!({ "project": "WEB" })).unwrap().as_array().unwrap().is_empty());
         assert_eq!(run(&store, "list_tasks", json!({ "project": "WEB", "archived": true })).unwrap()[0]["id"], "WEB-1");

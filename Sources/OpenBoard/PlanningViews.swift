@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-// MARK: Overview
 
 struct OverviewView: View {
     let model: AppModel
@@ -196,7 +195,6 @@ private struct StatTile: View {
     }
 }
 
-/// A titled section on Liquid Glass (Overview and Home), like the Modules and Labels cards.
 struct Card<Content: View>: View {
     let title: String
     let symbol: String
@@ -271,9 +269,7 @@ struct RowButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: Labels
 
-/// Every label of the project with how many of its work items are done, like the modules.
 struct LabelsView: View {
     let model: AppModel
 
@@ -336,7 +332,6 @@ private struct LabelCard: View {
     }
 }
 
-// MARK: Modules
 
 struct ModulesView: View {
     let model: AppModel

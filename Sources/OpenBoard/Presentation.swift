@@ -42,7 +42,6 @@ extension Error {
     }
 }
 
-/// Due dates cross into Rust as `YYYY-MM-DD` strings in the user's time zone.
 enum Day {
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()

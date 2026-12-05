@@ -1,17 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// A borderless AppKit text field for fields that come and go often (the ⌘K search, the task panel's
-/// title). SwiftUI's `TextField` registers notification observers each time it joins a window and
-/// never removes them, so a field shown thousands of times slowly fills memory; this one doesn't.
-/// Return submits, Up and Down move, Escape cancels, and leaving the field ends editing.
 struct PlainTextField: NSViewRepresentable {
     let placeholder: String
     @Binding var text: String
     var font: NSFont = .systemFont(ofSize: NSFont.systemFontSize)
-    /// Wraps long text onto more lines instead of scrolling it sideways.
     var wraps = false
-    /// Takes the keyboard as soon as it is in the window.
     var focusesOnAppear = false
     var onSubmit: () -> Void = {}
     var onMove: ((Int) -> Void)?

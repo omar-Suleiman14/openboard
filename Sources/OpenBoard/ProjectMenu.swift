@@ -1,14 +1,10 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The project menu, the same wherever a project is right-clicked: its page title, its empty sidebar
-/// space, or its icon in the bottom bar. The Project menu in the menu bar has the same items, and
-/// `SidebarMenuFallback` shows them as an AppKit menu when SwiftUI's doesn't come up.
 struct ProjectMenu: View {
     let model: AppModel
     let project: Project
 
-    /// One entry of the menu; `nil` stands for a divider.
     struct Item {
         let title: String
         var isDestructive = false

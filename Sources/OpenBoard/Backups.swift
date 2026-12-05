@@ -1,6 +1,5 @@
 import Foundation
 
-/// Daily JSON exports next to the data file, so a bad import or a slip of the mouse can be undone.
 enum Backups {
     static let kept = 14
 

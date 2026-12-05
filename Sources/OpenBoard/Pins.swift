@@ -1,7 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// A pin with the item it points at, for the sidebar's Pinned section.
 enum PinnedItem: Identifiable {
     case task(Pin, TaskItem)
     case module(Pin, Module)
@@ -16,7 +15,6 @@ enum PinnedItem: Identifiable {
 }
 
 extension AppModel {
-    /// The project's pins with their items, in sidebar order. Pins whose item is gone are skipped.
     func pinnedItems(forProject projectID: String) -> [PinnedItem] {
         let pins = pins(forProject: projectID)
         guard !pins.isEmpty else { return [] }
@@ -36,7 +34,6 @@ extension AppModel {
     }
 }
 
-/// "Pin to Sidebar" or "Unpin from Sidebar" for a task or module.
 struct PinMenuItem: View {
     let model: AppModel
     let kind: PinKind
@@ -52,7 +49,6 @@ struct PinMenuItem: View {
     }
 }
 
-/// The pinned tasks and modules at the top of a project's sidebar page. Drag to reorder.
 struct PinnedSection: View {
     let model: AppModel
     let project: Project
@@ -132,7 +128,6 @@ private struct PinnedRow: View {
     }
 }
 
-/// A pin being dragged to a new place in the Pinned section.
 private struct PinDrag: Codable, Transferable {
     let id: String
 
@@ -141,8 +136,6 @@ private struct PinDrag: Codable, Transferable {
     }
 }
 
-/// A sidebar section whose title folds it open and closed, like Arc's folders. Folded sections are
-/// remembered by name for every project.
 struct SidebarSection<Content: View>: View {
     let model: AppModel
     let id: String

@@ -2,16 +2,12 @@ import Foundation
 import OpenBoardCore
 import SwiftUI
 
-/// Work items, and export and import.
 extension AppModel {
-    // MARK: Tasks
 
     var newTasksGoOnTop: Bool {
         defaults.choice(SettingKey.newTaskPosition, default: NewTaskPosition.bottom) == .top
     }
 
-    /// Opens the "New work item" sheet for `lane`, or the first To Do lane of the project on screen
-    /// (from Home, the one whose page the sidebar shows).
     func beginNewTask(in lane: Lane? = nil) {
         let projectID = lane?.projectId ?? selectedProject?.id ?? spaceProject?.id ?? projects.first?.id
         guard let projectID else {
@@ -28,7 +24,6 @@ extension AppModel {
         taskDraft = draft
     }
 
-    /// Creates the task described by `draft`. Returns `false` and shows the error when the store refuses.
     @discardableResult
     func create(_ draft: TaskDraft) -> Bool {
         guard var task = attempt({ try store.createTask(laneId: draft.laneID, title: draft.title, atTop: newTasksGoOnTop) })
@@ -46,12 +41,10 @@ extension AppModel {
         return true
     }
 
-    /// Opens a work item in the large sheet, the one New work item uses.
     func openInSheet(_ task: TaskItem) {
         taskDraft = TaskDraft(editing: task)
     }
 
-    /// Saves the sheet's edits to the work item it opened. Returns `false` for an empty title.
     @discardableResult
     func apply(_ draft: TaskDraft) -> Bool {
         guard let id = draft.editingTaskID, let task = tasks.first(where: { $0.id == id }) else { return false }
@@ -87,7 +80,6 @@ extension AppModel {
         return true
     }
 
-    /// `index` counts the lane's tasks without the moved one.
     func moveTask(_ taskID: String, to lane: Lane, at index: Int) {
         attempt { try store.moveTask(id: taskID, laneId: lane.id, index: UInt32(max(index, 0))) }
         reloadTasks()
@@ -118,8 +110,6 @@ extension AppModel {
         save(edited)
     }
 
-    /// Saves edits from the inspector without reloading, so nothing reorders while someone types.
-    /// Saves a title edited in place. An empty title keeps the old one.
     func renameTask(_ task: TaskItem, to title: String) {
         renamingTaskID = nil
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -129,7 +119,6 @@ extension AppModel {
         save(edited)
     }
 
-    /// Selects the task, or starts renaming it when it is already selected (like a name in Finder).
     func clickTitle(of task: TaskItem) {
         if selectedTaskID == task.id {
             renamingTaskID = task.id
@@ -147,7 +136,6 @@ extension AppModel {
         replaceLocally(saved, at: index)
     }
 
-    /// Marks a just-dropped task so its card skips the move animation while the board settles.
     func settle(_ taskID: String) {
         settlingTaskID = taskID
         Task { [weak self] in
@@ -160,7 +148,6 @@ extension AppModel {
         dragging = nil
     }
 
-    /// Deletes at once, or asks first when "Ask before deleting tasks" is on.
     func requestDelete(_ task: TaskItem) {
         if defaults.bool(forKey: SettingKey.confirmDeletes) {
             taskPendingDeletion = task
@@ -169,7 +156,6 @@ extension AppModel {
         }
     }
 
-    /// Hides the task from the board; it waits in the project's archive until restored.
     func archiveTask(_ task: TaskItem) {
         if selectedTaskID == task.id { selectedTaskID = nil }
         attempt { try store.archiveTask(id: task.id) }
@@ -192,7 +178,6 @@ extension AppModel {
         reloadPins()
     }
 
-    // MARK: Export and import
 
     func exportJSON() -> String? {
         attempt { try store.exportJson() }

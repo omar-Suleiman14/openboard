@@ -1,8 +1,6 @@
 import OpenBoardCore
 import SwiftUI
 
-/// The work item sheet: title, description, and a row of property pickers. It creates a new work item,
-/// or edits one opened from the task panel (Save and Cancel instead of Create).
 struct NewTaskSheet: View {
     let model: AppModel
     @ViewState private var draft: TaskDraft
@@ -34,7 +32,6 @@ struct NewTaskSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // The work item goes on the board you're on; its project shows here, not as a choice.
             HStack(spacing: 6) {
                 if let project = model.project(withID: draft.projectID) {
                     ProjectTile(icon: project.icon, size: 18)
@@ -46,7 +43,6 @@ struct NewTaskSheet: View {
                 Text(heading)
             }
             .font(.headline)
-            // Return in the title creates the work item; the description takes new lines.
             TextField("Title", text: $draft.title, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
@@ -140,7 +136,6 @@ struct NewTaskSheet: View {
         }
     }
 
-    /// Return in the title and ⌘↩: create the new work item, or save the one being edited.
     private func finish() {
         guard canCreate else { return }
         if isEditing {
@@ -158,7 +153,6 @@ struct NewTaskSheet: View {
     }
 }
 
-/// A glass chip that opens a menu of one property's values.
 private struct PropertyMenu<Content: View>: View {
     let symbol: String
     let title: String

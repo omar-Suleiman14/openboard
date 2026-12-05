@@ -1,14 +1,9 @@
 #if TEST_TOOLS
-// Only in builds with test tools (./build.sh); shipped builds (--dmg) leave it out.
 import AppKit
 
-/// Checks that a right-click anywhere in the sidebar opens a menu, after project switches, trackpad
-/// swipes, and everything that opens over the window. Used by the stress runner's `menu`, `swipe`,
-/// and `overlays` actions; logs `RIGHTCLICK` lines.
 enum RightClickProbe {
     typealias Context = StressRunner.Context
 
-    /// Right-clicks down the sidebar every 14 points, and the current project's icon.
     static func scan(_ context: Context, after step: String) async {
         let window = context.window
         let height = window.contentView?.bounds.height ?? window.frame.height
@@ -23,7 +18,6 @@ enum RightClickProbe {
         StressRunner.log("STRESS RIGHTCLICK round \(context.round) after \(step), on \(page): \(points.count) clicks, no menu at \(missed.isEmpty ? "none" : missed.joined(separator: " "))")
     }
 
-    /// Opens and closes what the project menu and shortcuts open, scanning after each.
     static func overlays(_ context: Context) async {
         let model = context.model
         let project = context.project
@@ -52,8 +46,6 @@ enum RightClickProbe {
         }
     }
 
-    /// Two-finger swipes as the trackpad sends them: full ones, one let go early, two in quick
-    /// succession, and past either end.
     static func swipes(_ context: Context) async {
         let model = context.model
         let swipe = { (steps: Int, dx: Double) in await Swipe.run(steps: steps, dx: dx, model: model) }
@@ -72,8 +64,6 @@ enum RightClickProbe {
         }
     }
 
-    /// Sends a right click through the event queue, like a real one, so event monitors see it too.
-    /// Returns the first item of the menu that opened, and closes it.
     static func rightClick(_ window: NSWindow, at point: NSPoint) async -> String? {
         let opened = OpenedMenu()
         let observer = NotificationCenter.default.addObserver(
@@ -81,7 +71,6 @@ enum RightClickProbe {
         ) { note in
             guard let menu = note.object as? NSMenu else { return }
             opened.first = menu.items.first(where: { !$0.isSeparatorItem })?.title ?? "(empty)"
-            // The menu runs its own event loop; a timer in its run loop mode closes it.
             nonisolated(unsafe) let tracking = menu
             let timer = Timer(timeInterval: 0.05, repeats: false) { _ in tracking.cancelTrackingWithoutAnimation() }
             RunLoop.current.add(timer, forMode: .common)
@@ -95,13 +84,11 @@ enum RightClickProbe {
             ) else { continue }
             NSApp.postEvent(event, atStart: false)
         }
-        // Menus come up as the queue reaches the click, or a moment later (`SidebarMenuFallback`).
         for _ in 0..<8 where opened.first == nil { await StressRunner.pause(50) }
         return opened.first
     }
 }
 
-/// A two-finger swipe, as scroll events with the trackpad's phases, handed to the sidebar's pager.
 private enum Swipe {
     static func run(steps: Int, dx: Double, model: AppModel) async {
         send(0, phase: .began, model: model)
@@ -120,7 +107,6 @@ private enum Swipe {
         else { return }
         event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
         event.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: dx)
-        // CGEvent's codes differ from NSEvent's: began 1, changed 2, ended 4; momentum begin 1, continue 2, end 3.
         let scrollPhase: Int64 = phase.contains(.began) ? 1 : phase.contains(.changed) ? 2 : phase.contains(.ended) ? 4 : 0
         let momentumPhase: Int64 = momentum.contains(.began) ? 1 : momentum.contains(.changed) ? 2 : momentum.contains(.ended) ? 3 : 0
         event.setIntegerValueField(.scrollWheelEventScrollPhase, value: scrollPhase)
@@ -129,7 +115,6 @@ private enum Swipe {
     }
 }
 
-/// The first item of a context menu that opened, written from the menu's notification.
 private nonisolated final class OpenedMenu: @unchecked Sendable {
     var first: String?
 }
