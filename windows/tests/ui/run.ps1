@@ -192,7 +192,8 @@ foreach ($theme in @('light', 'dark')) {
         Gone 'search-palette'
         Invoke-Ui 'titlebar-search'
         Wait 'search-field'
-        Click 'project-title'
+        # The palette covers the project title on a short window, so the click would land on the palette.
+        Click 'spacebar-project-WEB'
         Gone 'search-palette'
     }
 

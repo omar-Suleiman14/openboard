@@ -483,7 +483,7 @@ public sealed class ProjectView
                 Ui.Text(module.Description.Length == 0 ? "No description." : module.Description, 13, null, Ui.TextSecondary, wrap: true).Height(38),
                 Parts.ProgressBar(progress.Fraction, Ui.Accent),
                 Ui.Columns("*,auto", Ui.Caption($"{progress.Done} of {progress.Total} done"), Ui.Text(progress.Percent, 12, FontWeights.SemiBold)),
-                Ui.Button("View on Board", () => Model.ShowWorkItems(module: module)).Id($"module-view-{module.Name}"))).Margin(0, 0, 12, 12).Id($"module-card-{module.Name}");
+                Ui.Button("View on Board", () => Model.ShowWorkItems(module: module)).Id($"module-view-{module.Name}"))).Margin(0, 0, 12, 12).Id($"module-card-{module.Name}", module.Name);
             card.ContextFlyout = Parts.ModuleMenu(shell, module);
             grid.Children.Add(card);
         }
