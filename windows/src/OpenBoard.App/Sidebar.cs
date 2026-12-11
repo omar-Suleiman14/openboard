@@ -23,6 +23,7 @@ public sealed class SidebarView
     private readonly SolidColorBrush subtleFill = new();
     private Flyout? openFlyout;
     private string? openFlyoutKey;
+    private string? lastSidebarKey;
 
     public SidebarPager Pager { get; }
     public FrameworkElement Element => root;
@@ -75,6 +76,13 @@ public sealed class SidebarView
         var saved = Ui.IsDark;
         ApplyTheme();
         if (openFlyoutKey is not null && openFlyoutKey == RequestedFlyoutKey()) return;
+        var sig = ComputeSignature(dark);
+        if (sig == lastSidebarKey)
+        {
+            SyncFlyouts();
+            return;
+        }
+        lastSidebarKey = sig;
         Ui.IsDark = dark;
         try
         {
@@ -87,6 +95,32 @@ public sealed class SidebarView
             Ui.IsDark = saved;
         }
         SyncFlyouts();
+    }
+
+    private string ComputeSignature(bool dark)
+    {
+        var currentId = Pager.TargetId ?? Pager.CurrentId(Model);
+        var folded = shell.Settings.String(SettingKey.FoldedSidebarSections);
+        var parts = new System.Text.StringBuilder(256);
+        parts.Append(dark).Append('|').Append(Model.Destination).Append('|').Append(Model.ProjectTab)
+            .Append('|').Append(currentId).Append('|').Append(Model.RenamingProjectId)
+            .Append('|').Append(Model.ProjectDraft?.Name).Append('|').Append(Model.ProjectDraft?.Icon)
+            .Append('|').Append(folded).Append('|');
+        foreach (var p in Model.Projects)
+        {
+            parts.Append(p.Id).Append(':').Append(p.Key).Append(':').Append(p.Name).Append(':').Append(p.Icon).Append(';');
+        }
+        if (currentId is not null && currentId != AppModel.DraftId)
+        {
+            foreach (var pin in Model.PinsFor(currentId))
+            {
+                var selected = pin.Kind == PinKind.Task && Model.SelectedTaskId == pin.ItemId;
+                parts.Append("P").Append(pin.Id).Append(selected ? '*' : '.');
+            }
+            foreach (var m in Model.ModulesFor(currentId)) parts.Append("M").Append(m.Id).Append(':').Append(m.Name).Append(';');
+            foreach (var l in Model.LabelsFor(currentId)) parts.Append("L").Append(l.Id).Append(':').Append(l.Name).Append(':').Append(l.Color).Append(';');
+        }
+        return parts.ToString();
     }
 
     private void RenderHome()

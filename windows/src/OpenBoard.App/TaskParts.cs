@@ -127,50 +127,55 @@ public static class Parts
         return track;
     }
 
-    public static MenuFlyout ProjectMenu(MainWindow shell, Project project)
+    public static MenuFlyout ProjectMenu(MainWindow shell, Project project) => Ui.LazyMenu(() =>
     {
         var model = shell.Model;
-        return Ui.Menu(
-            Ui.Item("Change Icon…", () => model.ChangeIcon(project), "", "project-menu-icon"),
-            Ui.Item("Rename", () => model.BeginRename(project), "", "project-menu-rename"),
-            Ui.Item("Edit Theme…", () => model.EditTheme(project), "", "project-menu-theme"),
-            Ui.Item("Project Settings…", () => model.ProjectBeingEdited = project, "", "project-menu-settings"),
+        var current = model.ProjectWithId(project.Id) ?? project;
+        return new MenuFlyoutItemBase?[]
+        {
+            Ui.Item("Change Icon…", () => model.ChangeIcon(current), "", "project-menu-icon"),
+            Ui.Item("Rename", () => model.BeginRename(current), "", "project-menu-rename"),
+            Ui.Item("Edit Theme…", () => model.EditTheme(current), "", "project-menu-theme"),
+            Ui.Item("Project Settings…", () => model.ProjectBeingEdited = current, "", "project-menu-settings"),
             Ui.Separator(),
-            Ui.Item("New Module…", () => model.NewModule(project), "", "project-menu-module"),
+            Ui.Item("New Module…", () => model.NewModule(current), "", "project-menu-module"),
             Ui.Separator(),
-            Ui.Item("Export Project…", () => _ = DataTransfer.ExportProject(shell, project), "", "project-menu-export"),
-            Ui.Item("Archived Work Items…", () => model.ArchiveProjectId = project.Id, "", "project-menu-archived"),
+            Ui.Item("Export Project…", () => _ = DataTransfer.ExportProject(shell, current), "", "project-menu-export"),
+            Ui.Item("Archived Work Items…", () => model.ArchiveProjectId = current.Id, "", "project-menu-archived"),
             Ui.Item("Manage Projects…", () => model.IsManagingProjects = true, "", "project-menu-manage"),
             Ui.Separator(),
-            Ui.Item("Archive", () => model.ArchiveProject(project), "", "project-menu-archive"),
-            Ui.Item("Delete…", () => model.ProjectPendingDeletion = project, "", "project-menu-delete"));
-    }
+            Ui.Item("Archive", () => model.ArchiveProject(current), "", "project-menu-archive"),
+            Ui.Item("Delete…", () => model.ProjectPendingDeletion = current, "", "project-menu-delete"),
+        };
+    });
 
-    public static MenuFlyout TaskMenu(MainWindow shell, TaskItem task)
+    public static MenuFlyout TaskMenu(MainWindow shell, TaskItem task) => Ui.LazyMenu(() =>
     {
         var model = shell.Model;
-        var lanes = model.LanesFor(task.ProjectId);
+        var current = model.Tasks.FirstOrDefault(item => item.Id == task.Id) ?? task;
+        var lanes = model.LanesFor(current.ProjectId);
         var status = Ui.Submenu("Status", "", lanes.Select(lane =>
-            (MenuFlyoutItemBase)Ui.Radio(lane.Name, $"lane-{task.Id}", lane.Id == task.LaneId, () => model.MoveTask(task.Id, lane, 0))).ToArray());
+            (MenuFlyoutItemBase)Ui.Radio(lane.Name, $"lane-{current.Id}", lane.Id == current.LaneId, () => model.MoveTask(current.Id, lane, 0))).ToArray());
         var priority = Ui.Submenu("Priority", "", Names.Priorities.Select(value =>
-            (MenuFlyoutItemBase)Ui.Radio(value.Title(), $"priority-{task.Id}", value == task.Priority, () => model.SetPriority(value, task))).ToArray());
+            (MenuFlyoutItemBase)Ui.Radio(value.Title(), $"priority-{current.Id}", value == current.Priority, () => model.SetPriority(value, current))).ToArray());
         var kind = Ui.Submenu("Type", "", Names.Kinds.Select(value =>
-            (MenuFlyoutItemBase)Ui.Radio(value.Title(), $"kind-{task.Id}", value == task.Kind, () => model.Save(task with { Kind = value }))).ToArray());
-        var labels = model.LabelsFor(task.ProjectId);
+            (MenuFlyoutItemBase)Ui.Radio(value.Title(), $"kind-{current.Id}", value == current.Kind, () => model.Save(current with { Kind = value }))).ToArray());
+        var labels = model.LabelsFor(current.ProjectId);
         var labelMenu = labels.Count == 0 ? null : Ui.Submenu("Labels", "", labels.Select(label =>
-            (MenuFlyoutItemBase)Ui.Toggle(label.Name, task.LabelIds.Contains(label.Id), _ => model.ToggleLabel(label, task))).ToArray());
-        var pinned = model.IsPinned(PinKind.Task, task.Id, task.ProjectId);
-        return Ui.Menu(
-            Ui.Item("Open…", () => model.OpenInSheet(task), "", "task-menu-open"),
+            (MenuFlyoutItemBase)Ui.Toggle(label.Name, current.LabelIds.Contains(label.Id), _ => model.ToggleLabel(label, current))).ToArray());
+        var pinned = model.IsPinned(PinKind.Task, current.Id, current.ProjectId);
+        return new MenuFlyoutItemBase?[]
+        {
+            Ui.Item("Open…", () => model.OpenInSheet(current), "", "task-menu-open"),
             Ui.Item("Rename", () =>
             {
-                model.SelectedTaskId = task.Id;
-                model.RenamingTaskId = task.Id;
+                model.SelectedTaskId = current.Id;
+                model.RenamingTaskId = current.Id;
             }, "", "task-menu-rename"),
             Ui.Item("Copy ID", () =>
             {
                 var package = new DataPackage();
-                package.SetText(model.Identifier(task));
+                package.SetText(model.Identifier(current));
                 Clipboard.SetContent(package);
             }, "", "task-menu-copy-id"),
             Ui.Separator(),
@@ -178,18 +183,20 @@ public static class Parts
             Ui.Separator(),
             Ui.Item(pinned ? "Unpin from Sidebar" : "Pin to Sidebar", () =>
             {
-                if (pinned) model.Unpin(PinKind.Task, task.Id); else model.PinItem(PinKind.Task, task.Id);
+                if (pinned) model.Unpin(PinKind.Task, current.Id); else model.PinItem(PinKind.Task, current.Id);
             }, pinned ? "" : "", "task-menu-pin"),
-            task.AgentSession.Holds() ? Ui.Item($"Release from {task.Agent}", () => model.ReleaseTask(task), "\uE945", "task-menu-release") : null,
-            Ui.Item("Archive", () => model.ArchiveTask(task), "", "task-menu-archive"),
-            Ui.Item("Delete Task…", () => model.RequestDelete(task), "", "task-menu-delete"));
-    }
+            current.AgentSession.Holds() ? Ui.Item($"Release from {current.Agent}", () => model.ReleaseTask(current), "\uE945", "task-menu-release") : null,
+            Ui.Item("Archive", () => model.ArchiveTask(current), "", "task-menu-archive"),
+            Ui.Item("Delete Task…", () => model.RequestDelete(current), "", "task-menu-delete"),
+        };
+    });
 
-    public static MenuFlyout ModuleMenu(MainWindow shell, Module module)
+    public static MenuFlyout ModuleMenu(MainWindow shell, Module module) => Ui.LazyMenu(() =>
     {
         var model = shell.Model;
         var pinned = model.IsPinned(PinKind.Module, module.Id, module.ProjectId);
-        return Ui.Menu(
+        return new MenuFlyoutItemBase?[]
+        {
             Ui.Item("View on Board", () =>
             {
                 model.Destination = Destination.Project(module.ProjectId);
@@ -201,8 +208,9 @@ public static class Parts
                 if (pinned) model.Unpin(PinKind.Module, module.Id); else model.PinItem(PinKind.Module, module.Id);
             }, pinned ? "" : ""),
             Ui.Separator(),
-            Ui.Item("Delete", () => model.DeleteModule(module), ""));
-    }
+            Ui.Item("Delete", () => model.DeleteModule(module), ""),
+        };
+    });
 
     public static (int Done, int Total, double Fraction, string Percent) Progress(IEnumerable<TaskItem> tasks)
     {

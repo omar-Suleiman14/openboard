@@ -207,24 +207,26 @@ public sealed class BoardView
         return header;
     }
 
-    private MenuFlyout LaneMenu(Lane lane)
+    private MenuFlyout LaneMenu(Lane lane) => Ui.LazyMenu(() =>
     {
-        var menu = Ui.Menu();
-        menu.Items.Add(Ui.Item("Rename…", () => Model.LaneBeingRenamed = lane, "", "lane-rename"));
-        if (lane.Status == TaskStatus.Backlog) return menu;
+        var items = new List<MenuFlyoutItemBase?>
+        {
+            Ui.Item("Rename…", () => Model.LaneBeingRenamed = lane, "", "lane-rename"),
+        };
+        if (lane.Status == TaskStatus.Backlog) return items.ToArray();
         var countsAs = Ui.Submenu("Counts As", "", Names.BoardKinds.Select(status =>
             (MenuFlyoutItemBase)Ui.Radio(status.Title(), $"counts-{lane.Id}", lane.Status == status, () => Model.SetLaneStatus(status, lane))).ToArray());
         countsAs.Items.Add(Ui.Separator());
         countsAs.Items.Add(Ui.Header("Tasks in this lane count as this status in"));
         countsAs.Items.Add(Ui.Header("progress, Home, and completion dates."));
-        menu.Items.Add(countsAs);
-        menu.Items.Add(Ui.Separator());
-        menu.Items.Add(Ui.Item("Move Left", () => Model.MoveLane(lane, -1), "", "lane-move-left", Model.CanMoveLane(lane, -1)));
-        menu.Items.Add(Ui.Item("Move Right", () => Model.MoveLane(lane, 1), "", "lane-move-right", Model.CanMoveLane(lane, 1)));
-        menu.Items.Add(Ui.Separator());
-        menu.Items.Add(Ui.Item("Delete Lane…", () => Model.LanePendingDeletion = lane, "", "lane-delete"));
-        return menu;
-    }
+        items.Add(countsAs);
+        items.Add(Ui.Separator());
+        items.Add(Ui.Item("Move Left", () => Model.MoveLane(lane, -1), "", "lane-move-left", Model.CanMoveLane(lane, -1)));
+        items.Add(Ui.Item("Move Right", () => Model.MoveLane(lane, 1), "", "lane-move-right", Model.CanMoveLane(lane, 1)));
+        items.Add(Ui.Separator());
+        items.Add(Ui.Item("Delete Lane…", () => Model.LanePendingDeletion = lane, "", "lane-delete"));
+        return items.ToArray();
+    });
 
     private FrameworkElement AddLaneColumn(double width)
     {

@@ -69,8 +69,19 @@ public static class Ui
     public static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     public static readonly FontFamily Mono = new(MonoFont);
 
+    private static readonly Dictionary<uint, SolidColorBrush> BrushCache = new(64);
+
     public static Color Argb(byte a, byte r, byte g, byte b) => Color.FromArgb(a, r, g, b);
-    public static SolidColorBrush Solid(Color color) => new(color);
+
+    public static SolidColorBrush Solid(Color color)
+    {
+        var key = ((uint)color.A << 24) | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
+        if (BrushCache.TryGetValue(key, out var cached)) return cached;
+        if (BrushCache.Count >= 256) BrushCache.Clear();
+        var brush = new SolidColorBrush(color);
+        BrushCache[key] = brush;
+        return brush;
+    }
 
     public static Color Hex(string hex, double opacity = 1)
     {
@@ -79,7 +90,7 @@ public static class Ui
         return Color.FromArgb((byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
     }
 
-    public static SolidColorBrush HexBrush(string hex, double opacity = 1) => new(Hex(hex, opacity));
+    public static SolidColorBrush HexBrush(string hex, double opacity = 1) => Solid(Hex(hex, opacity));
 
     public static Color Token(string token, double opacity = 1) => Hex(token.StartsWith('#') ? token : Palette.Hex(token), opacity);
 
@@ -315,6 +326,20 @@ public static class Ui
         if (glyph is not null) sub.Icon = new FontIcon { Glyph = glyph, FontFamily = Icons };
         foreach (var item in items) sub.Items.Add(item);
         return sub;
+    }
+
+    public static MenuFlyout LazyMenu(Func<MenuFlyoutItemBase?[]> build)
+    {
+        var menu = new MenuFlyout();
+        menu.Opening += (_, _) =>
+        {
+            if (UsesTintedOverlays) menu.MenuFlyoutPresenterStyle = OverlayStyle<MenuFlyoutPresenter>();
+            else menu.ClearValue(MenuFlyout.MenuFlyoutPresenterStyleProperty);
+            menu.Items.Clear();
+            foreach (var item in build()) if (item is not null) menu.Items.Add(item);
+        };
+        menu.Closed += (_, _) => menu.Items.Clear();
+        return menu;
     }
 
     public static MenuFlyout Menu(params MenuFlyoutItemBase?[] items)
