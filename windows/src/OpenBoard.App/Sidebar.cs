@@ -101,21 +101,27 @@ public sealed class SidebarView
     {
         var currentId = Pager.TargetId ?? Pager.CurrentId(Model);
         var folded = shell.Settings.String(SettingKey.FoldedSidebarSections);
+        var showPlanning = shell.Settings.Bool(SettingKey.SidebarShowsPlanning);
         var parts = new System.Text.StringBuilder(256);
         parts.Append(dark).Append('|').Append(Model.Destination).Append('|').Append(Model.ProjectTab)
             .Append('|').Append(currentId).Append('|').Append(Model.RenamingProjectId)
             .Append('|').Append(Model.ProjectDraft?.Name).Append('|').Append(Model.ProjectDraft?.Icon)
-            .Append('|').Append(folded).Append('|');
+            .Append('|').Append(folded).Append('|').Append(showPlanning)
+            .Append('|').Append(Model.ModuleFilter).Append('|');
+        foreach (var lf in Model.LabelFilter.OrderBy(id => id, StringComparer.Ordinal)) parts.Append(lf).Append(',');
+        parts.Append('|');
         foreach (var p in Model.Projects)
         {
-            parts.Append(p.Id).Append(':').Append(p.Key).Append(':').Append(p.Name).Append(':').Append(p.Icon).Append(';');
+            parts.Append(p.Id).Append(':').Append(p.Key).Append(':').Append(p.Name).Append(':').Append(p.Icon).Append(':').Append(p.Color).Append(';');
         }
         if (currentId is not null && currentId != AppModel.DraftId)
         {
-            foreach (var pin in Model.PinsFor(currentId))
+            foreach (var item in Model.PinnedItems(currentId))
             {
-                var selected = pin.Kind == PinKind.Task && Model.SelectedTaskId == pin.ItemId;
-                parts.Append("P").Append(pin.Id).Append(selected ? '*' : '.');
+                var selected = item.Task is { } pinnedTask && Model.SelectedTaskId == pinnedTask.Id;
+                var title = item.Task?.Title ?? item.Module?.Name ?? "";
+                var kind = item.Task?.Kind.ToString() ?? "";
+                parts.Append("P").Append(item.Pin.Id).Append(':').Append(title).Append(':').Append(kind).Append(selected ? '*' : '.');
             }
             foreach (var m in Model.ModulesFor(currentId)) parts.Append("M").Append(m.Id).Append(':').Append(m.Name).Append(';');
             foreach (var l in Model.LabelsFor(currentId)) parts.Append("L").Append(l.Id).Append(':').Append(l.Name).Append(':').Append(l.Color).Append(';');
