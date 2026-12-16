@@ -96,7 +96,10 @@ public sealed class SearchPalette
         panel.Id("search-palette", "Search and commands");
 
         var scrim = new Border { Background = Ui.Smoke };
-        scrim.Tapped += (_, _) => Close();
+        scrim.Tapped += (_, _) =>
+        {
+            if (shell.Settings.Bool(SettingKey.DismissDialogsOnOutsideClick)) Close();
+        };
         layer.Children.Add(scrim);
         layer.Children.Add(panel);
     }
