@@ -110,10 +110,11 @@ foreach ($theme in @('light', 'dark')) {
     Step '222 live preview follows typing and stays on' {
         Invoke-Ui 'card-WEB-7'; Wait 'panel-notes'
         Ui scroll-into-view 'notes-live-preview' | Out-Null
-        $before = Bounds 'panel-notes'
+        $before = Bounds 'panel-notes'; Note "off: $((((Ui inspect 'panel-notes' --depth 3) -split "`n") | Select-Object -First 9 | ForEach-Object Trim) -join ' / ')"
         Invoke-Ui 'notes-live-preview'
         Start-Sleep -Milliseconds 500
         Shot 'live-preview'
+        Note "on: $((((Ui inspect 'panel-notes' --depth 3) -split "`n") | Select-Object -First 9 | ForEach-Object Trim) -join ' / ')"
         Note "notes before $($before.raw) after $((Bounds 'panel-notes').raw)"
         $tree = Ui inspect 'task-panel' --depth 40
         Expect ($tree -match 'Draft the bio') 'the preview does not show the notes'
@@ -123,7 +124,11 @@ foreach ($theme in @('light', 'dark')) {
         $box = Bounds 'panel-notes'; Ui click --at "$($box.x + 120),$($box.y + 24)" | Out-Null; Start-Sleep -Milliseconds 300; Raw-Keys 'live words'; Start-Sleep -Milliseconds 700
         $lines = @((Ui inspect 'panel-notes' --depth 40) -split "`n" | Where-Object { $_ -match 'live words' })
         $lines | ForEach-Object { Note "live: $($_.Trim())" }
-        Expect ($lines.Count -ge 2) 'typing does not reach the preview'
+        # The editor shows at most 150 px; the preview is below it, under the switch.
+        $switch = Bounds 'notes-live-preview'
+        $below = @($lines | Where-Object { $_ -match '\((-?\d+),(-?\d+) \d+x\d+\)' -and [int]$Matches[2] -gt $switch.y + $switch.h })
+        Note "switch $($switch.raw)"
+        Expect ($below.Count -ge 1) 'typing does not reach the preview below the switch'
         Start-Sleep -Seconds 3
         Expect ((Agent show WEB-4).notes -match 'live words') 'the typed notes were not saved'
         Shot 'live-preview-typing'
@@ -152,30 +157,35 @@ foreach ($theme in @('light', 'dark')) {
     }
 
     Step '196 the task panel resizes, stops at its limits, and remembers' {
+        # The board keeps 400 px, so on a small screen the panel can only grow with the sidebar hidden.
+        Keys 'ctrl+s'; Start-Sleep -Milliseconds 900
+        # The handle is the first 8 px of the panel; what UIA reports starts after 12 px of padding.
         $start = Bounds 'task-panel'
-        $y = [int]($start.y + $start.h / 2); $x = [int]($start.x + 3)
+        $y = [int]($start.y + $start.h / 2); $x = [int]($start.x - 8)
         Ui drag "$x,$y" "$($x - 90),$y" --hold-ms 100 --dwell-ms 200 | Out-Null
         Start-Sleep -Milliseconds 600
         $wide = Bounds 'task-panel'
         Note "panel $($start.w) -> $($wide.w)"
         Expect ([math]::Abs($wide.w - $start.w - 90) -le 4) "dragging 90 px changed the width by $($wide.w - $start.w)"
         Shot 'panel-wide'
-        $x = [int]((Bounds 'task-panel').x + 3)
+        $x = [int]((Bounds 'task-panel').x - 8)
         Ui drag "$x,$y" "$($x + 400),$y" --hold-ms 100 --dwell-ms 200 | Out-Null
         Start-Sleep -Milliseconds 600
-        $narrow = Bounds 'task-panel'; Note "narrowest $($narrow.w)"; Expect ($narrow.w -ge 300 -and $narrow.w -le 330) "narrowest is $($narrow.w)"
+        $narrow = Bounds 'task-panel'; Note "narrowest $($narrow.w)"; Expect ([math]::Abs($narrow.w + 24 - 320) -le 2) "narrowest is $($narrow.w)"
         Shot 'panel-narrow'
         Agent edit WEB-4 --due 2026-12-22 | Out-Null; Start-Sleep -Milliseconds 1500
         $due = Bounds 'panel-due'; $text = Bounds 'DateText'
         Note "narrow due $($due.raw) text $($text.raw)"
         Expect ($due.w -ge 114) "221: at the narrowest width the date has $($due.w) px of the 114 it needs"
         $script:keptWidth = $narrow.w
-        $x = [int]((Bounds 'task-panel').x + 3)
+        $x = [int]((Bounds 'task-panel').x - 8)
         Ui drag "$x,$y" "$($x - 120),$y" --hold-ms 100 --dwell-ms 200 | Out-Null
         Start-Sleep -Milliseconds 600
         $script:keptWidth = (Bounds 'task-panel').w
         $script:savedWidth = (Get-Content (Join-Path $folder 'settings.json') -Raw | ConvertFrom-Json).inspectorWidth
         Note "saved width $script:savedWidth"
+        Expect ([math]::Abs($script:savedWidth - $script:keptWidth - 24) -le 2) 'the saved width is not the one shown'
+        Keys 'ctrl+s'; Start-Sleep -Milliseconds 900
     }
 
     Step '188 deleting a module asks first' {
@@ -246,7 +256,7 @@ foreach ($theme in @('light', 'dark')) {
     Step '218 a click outside closes a dialog, unless turned off' {
         $spot = Mid (Bounds 'spacebar-list')
         Keys 'ctrl+alt+p'; Wait 'manage-projects'; Start-Sleep -Milliseconds 500
-        $done = Bounds 'Done'; Note "Done button $($done.raw), click $spot"
+        Note "click $spot"; Shot 'outside-click-target' -Screen
         Ui click --at $spot | Out-Null
         Gone 'manage-projects' 3000
         Keys 'ctrl+n'; Wait 'task-sheet'
@@ -264,7 +274,7 @@ foreach ($theme in @('light', 'dark')) {
         Start-App $script:store "appearance=$theme,launchPage=lastProject,inspectorWidth=$script:savedWidth"
         Wait 'spacebar-project-WEB' 30000
         Show-Max
-        Invoke-Ui 'spacebar-project-WEB'; Keys 'ctrl+2'
+        Invoke-Ui 'spacebar-project-WEB'; Keys 'ctrl+2'; Keys 'ctrl+s'
         Invoke-Ui 'card-WEB-4'; Wait 'task-panel'; Start-Sleep -Milliseconds 700
         $now = (Bounds 'task-panel').w
         Note "kept $script:keptWidth now $now"
