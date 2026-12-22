@@ -367,6 +367,13 @@ pub fn helper_path() -> PathBuf {
     if exe.file_name().is_some_and(|file| file == name) {
         return exe;
     }
+    #[cfg(windows)]
+    if let Some(dir) = exe.parent() {
+        let helper = dir.join("bin").join(name);
+        if helper.is_file() {
+            return helper;
+        }
+    }
     let beside_app = exe.parent().and_then(Path::parent).map(|contents| contents.join("Helpers").join(name));
     beside_app.filter(|path| path.exists()).unwrap_or(exe)
 }
