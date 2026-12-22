@@ -90,12 +90,6 @@ public sealed class Presenter
     private async void Show(ContentDialog dialog, string key)
     {
         Prepare(dialog);
-        var kind = key.Split(':')[0];
-        var isDestructive = kind is "delete-project" or "delete-lane" or "delete-task";
-        if (!isDestructive)
-        {
-            AttachDismissHandlers(dialog, dialog.Tag as Func<bool>);
-        }
         current = dialog;
         shownKey = key;
         try
@@ -135,11 +129,13 @@ public sealed class Presenter
         dialog.XamlRoot = shell.Root.XamlRoot;
         dialog.RequestedTheme = shell.Root.ActualTheme;
         dialog.Style ??= (Style)Application.Current.Resources["DefaultContentDialogStyle"];
+        AttachDismissHandlers(dialog);
     }
 
-    private static void AttachDismissHandlers(ContentDialog dialog, Func<bool>? canBackdropDismiss)
+    private void AttachDismissHandlers(ContentDialog dialog)
     {
         var basePopupCount = 2;
+        var closing = false;
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != VirtualKey.Escape) return;
@@ -158,14 +154,18 @@ public sealed class Presenter
             basePopupCount = Math.Max(1, popups.Count);
             backdropHandler = (_, e) =>
             {
-                if (dialog.XamlRoot is { } xamlRoot && VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Count > basePopupCount) return;
-                if (canBackdropDismiss is not null && !canBackdropDismiss()) return;
+                // The same click reaches every element hooked below; the first one decides.
+                if (e.Handled && closing) return;
+                var menuIsOpen = dialog.XamlRoot is { } xamlRoot && VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Count > basePopupCount;
                 var point = e.GetCurrentPoint(card).Position;
-                var inside = point.X >= 0 && point.Y >= 0 && point.X <= card.ActualWidth && point.Y <= card.ActualHeight;
-                if (inside) return;
+                if (!OutsideClick.Closes(shell.Settings.Bool(SettingKey.DismissDialogsOnOutsideClick), menuIsOpen,
+                    point.X, point.Y, card.ActualWidth, card.ActualHeight, dialog.Tag as Func<bool>)) return;
+                closing = true;
                 e.Handled = true;
                 dialog.Hide();
             };
+            dialog.AddHandler(UIElement.PointerPressedEvent, backdropHandler, true);
+            hookedTargets.Add(dialog);
             foreach (var popup in popups)
             {
                 if (popup.Child is { } child && !hookedTargets.Contains(child))
