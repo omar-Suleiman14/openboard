@@ -30,6 +30,7 @@ public static class SettingKey
     public const string SettingsTab = "settingsTab";
     public const string SwipeBetweenProjects = "swipeBetweenProjects";
     public const string ThemeTint = "themeTint";
+    public const string LiveNotesPreview = "liveNotesPreview";
     public const string SidebarShowsPlanning = "sidebarShowsPlanning";
     public const string InspectorWidth = "inspectorWidth";
     public const string SidebarWidth = "sidebarWidth";
@@ -118,6 +119,7 @@ public sealed class AppSettings
         [SettingKey.AutomaticBackups] = true,
         [SettingKey.SwipeBetweenProjects] = true,
         [SettingKey.ThemeTint] = "window",
+        [SettingKey.LiveNotesPreview] = false,
         [SettingKey.SidebarShowsPlanning] = true,
         [SettingKey.InspectorWidth] = Inspector.DefaultWidth,
         [SettingKey.SidebarWidth] = Sidebar.DefaultWidth,
