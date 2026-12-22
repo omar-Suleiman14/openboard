@@ -74,9 +74,10 @@ public static class ProjectSettingsDialog
             RenderLabels();
         }
         add.Click += (_, _) => AddLabel();
+        var isNewNameComposing = Ui.TrackComposition(newName);
         newName.KeyDown += (_, e) =>
         {
-            if (e.Key != VirtualKey.Enter) return;
+            if (isNewNameComposing() || e.Key != VirtualKey.Enter) return;
             e.Handled = true;
             AddLabel();
         };
@@ -98,9 +99,10 @@ public static class ProjectSettingsDialog
                 }
                 flushLabelEdits.Add(() => Save());
                 field.LostFocus += (_, _) => Save();
+                var isComposing = Ui.TrackComposition(field);
                 field.KeyDown += (_, e) =>
                 {
-                    if (e.Key == VirtualKey.Enter) Save();
+                    if (!isComposing() && e.Key == VirtualKey.Enter) Save();
                 };
                 var dot = ColorButton(() => current.Color, color => Save(color));
                 var delete = Ui.IconButton("", "Delete label", () =>
