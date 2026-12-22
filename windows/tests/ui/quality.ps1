@@ -4,13 +4,14 @@ $source = Get-Content (Join-Path $PSScriptRoot 'run.ps1') -Raw
 $helpers = $source.Substring($source.IndexOf('$ErrorActionPreference'), $source.IndexOf('foreach ($theme in') - $source.IndexOf('$ErrorActionPreference'))
 . ([scriptblock]::Create($helpers))
 
-# x, y, width, height of an element, in screen pixels.
+# x, y, width, height of an element, in screen pixels. Anything else in the output is an error, never a number.
 function Bounds([string]$selector) {
-    $raw = Ui get-property $selector --property BoundingRectangle
-    $n = [regex]::Matches($raw, '-?\d+(\.\d+)?') | ForEach-Object { [double]$_.Value }
-    $n = @($n)[-4..-1]
-    if ($raw -match 'Right|right|\bR\b') { return @{ x = $n[0]; y = $n[1]; w = $n[2] - $n[0]; h = $n[3] - $n[1]; raw = $raw.Trim() } }
-    return @{ x = $n[0]; y = $n[1]; w = $n[2]; h = $n[3]; raw = $raw.Trim() }
+    $out = Ui get-property $selector --property BoundingRectangle
+    if ($out -notmatch 'BoundingRectangle:\s*(-?\d+),(-?\d+),(\d+),(\d+)') { throw "no bounds for ${selector}: $out" }
+    $b = @{ x = [int]$Matches[1]; y = [int]$Matches[2]; w = [int]$Matches[3]; h = [int]$Matches[4] }
+    if ($b.w -le 0 -or $b.h -le 0) { throw "$selector is not on screen: $($Matches[0])" }
+    $b.raw = "$($b.x),$($b.y) $($b.w)x$($b.h)"
+    return $b
 }
 function Mid($b) { "$([int]($b.x + $b.w / 2)),$([int]($b.y + $b.h / 2))" }
 function Note([string]$text) { Write-Host "NOTE $script:theme $text" }
@@ -65,7 +66,7 @@ foreach ($theme in @('light', 'dark')) {
         foreach ($label in 'Open', 'In progress', 'Overdue', 'Done') { Expect ($tree -match $label) "no $label tile" }
         Note "store open=$(@($all | Where-Object status -ne 'done').Count) done=$(@($all | Where-Object status -eq 'done').Count)"
         foreach ($id in 'overview-stat-open', 'overview-stat-in-progress', 'overview-stat-overdue', 'overview-stat-done') {
-            if (Has $id 500) { $b = Bounds $id; Note "$id $($b.raw) name=$((Ui get-property $id --property Name).Trim())" } else { throw "$id is missing" }
+            if (Has $id 500) { $b = Bounds $id; Note "$id $($b.raw) name=$(if ((Ui get-property $id --property Name) -match 'Name: (.*)') { $Matches[1].Trim() })" } else { throw "$id is missing" }
         }
         Shot 'overview-tiles'
     }
@@ -119,8 +120,12 @@ foreach ($theme in @('light', 'dark')) {
         Invoke-Ui 'card-WEB-4'; Start-Sleep -Milliseconds 500
         Expect ((Ui get-property 'notes-live-preview' --property ToggleState) -match 'On') 'the choice was lost on another item'
         Expect ((Get-Content (Join-Path $folder 'settings.json') -Raw | ConvertFrom-Json).liveNotesPreview -eq $true) 'the choice is not saved'
-        Click 'panel-notes'; Raw-Keys 'live words'; Start-Sleep -Milliseconds 700
-        Expect ([regex]::Matches((Ui inspect 'task-panel' --depth 40), 'live words').Count -ge 1) 'typing does not reach the preview'
+        $box = Bounds 'panel-notes'; Ui click --at "$($box.x + 120),$($box.y + 24)" | Out-Null; Start-Sleep -Milliseconds 300; Raw-Keys 'live words'; Start-Sleep -Milliseconds 700
+        $lines = @((Ui inspect 'panel-notes' --depth 40) -split "`n" | Where-Object { $_ -match 'live words' })
+        $lines | ForEach-Object { Note "live: $($_.Trim())" }
+        Expect ($lines.Count -ge 2) 'typing does not reach the preview'
+        Start-Sleep -Seconds 3
+        Expect ((Agent show WEB-4).notes -match 'live words') 'the typed notes were not saved'
         Shot 'live-preview-typing'
         Invoke-Ui 'notes-live-preview'
     }
@@ -241,7 +246,7 @@ foreach ($theme in @('light', 'dark')) {
     Step '218 a click outside closes a dialog, unless turned off' {
         $spot = Mid (Bounds 'spacebar-list')
         Keys 'ctrl+alt+p'; Wait 'manage-projects'; Start-Sleep -Milliseconds 500
-        Note "dialog $((Bounds 'manage-projects').raw) click $spot"
+        $done = Bounds 'Done'; Note "Done button $($done.raw), click $spot"
         Ui click --at $spot | Out-Null
         Gone 'manage-projects' 3000
         Keys 'ctrl+n'; Wait 'task-sheet'

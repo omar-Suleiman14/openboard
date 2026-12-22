@@ -2,13 +2,21 @@
 name: Windows
 on:
   workflow_dispatch:
+    inputs:
+      app_run:
+        description: Test the app another run built
+        default: ''
+      only:
+        description: The checks to run
+        default: quality app-ui ime
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  group: qa-${{ github.run_id }}
 jobs:
   build:
+    if: inputs.app_run == ''
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -37,6 +45,7 @@ jobs:
         run: dotnet test tests/OpenBoard.Core.Tests -c Release
   quality:
     needs: build
+    if: ${{ contains(inputs.only, 'quality') && !cancelled() && needs.build.result != 'failure' }}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -45,6 +54,8 @@ jobs:
         with:
           name: app
           path: dist/app
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -64,6 +75,7 @@ jobs:
           if-no-files-found: ignore
   app-ui:
     needs: build
+    if: ${{ contains(inputs.only, 'app-ui') && !cancelled() && needs.build.result != 'failure' }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -72,6 +84,8 @@ jobs:
         with:
           name: app
           path: dist/app
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -91,6 +105,7 @@ jobs:
           if-no-files-found: ignore
   ime:
     needs: build
+    if: ${{ contains(inputs.only, 'ime') && !cancelled() && needs.build.result != 'failure' }}
     runs-on: windows-latest
     timeout-minutes: 28
     steps:
@@ -99,6 +114,8 @@ jobs:
         with:
           name: app
           path: dist/app
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
