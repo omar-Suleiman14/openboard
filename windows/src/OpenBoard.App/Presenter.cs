@@ -132,6 +132,7 @@ public sealed class Presenter
     private void AttachDismissHandlers(ContentDialog dialog)
     {
         var basePopupCount = 2;
+        var closing = false;
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != VirtualKey.Escape) return;
@@ -150,11 +151,13 @@ public sealed class Presenter
             basePopupCount = Math.Max(1, popups.Count);
             backdropHandler = (_, e) =>
             {
-                if (!shell.Settings.Bool(SettingKey.DismissDialogsOnOutsideClick)) return;
-                if (dialog.XamlRoot is { } xamlRoot && VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Count > basePopupCount) return;
+                // The same click reaches every element hooked below; the first one decides.
+                if (e.Handled && closing) return;
+                var menuIsOpen = dialog.XamlRoot is { } xamlRoot && VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Count > basePopupCount;
                 var point = e.GetCurrentPoint(card).Position;
-                var inside = point.X >= 0 && point.Y >= 0 && point.X <= card.ActualWidth && point.Y <= card.ActualHeight;
-                if (inside || (dialog.Tag is Func<bool> canDismiss && !canDismiss())) return;
+                if (!OutsideClick.Closes(shell.Settings.Bool(SettingKey.DismissDialogsOnOutsideClick), menuIsOpen,
+                    point.X, point.Y, card.ActualWidth, card.ActualHeight, dialog.Tag as Func<bool>)) return;
+                closing = true;
                 e.Handled = true;
                 dialog.Hide();
             };
