@@ -296,7 +296,10 @@ foreach ($theme in @('light', 'dark')) {
         # Beside a delete question is a no.
         $tasks = @(Agent tasks WEB --all).Count
         Keys 'ctrl+3'; Wait 'module-card-Portfolio'
-        Ui click 'module-card-Portfolio' --right | Out-Null; Invoke-Ui 'Delete…' --type MenuItem; Start-Sleep -Milliseconds 700
+        Start-Sleep -Milliseconds 800
+        Ui click 'module-card-Portfolio' --right | Out-Null; Start-Sleep -Milliseconds 700
+        Invoke-Ui 'Delete…' --type MenuItem; Start-Sleep -Milliseconds 700
+        Expect ((Ui inspect --depth 30) -match 'Delete Module') 'the question is not open'
         Ui click --at $spot | Out-Null; Start-Sleep -Milliseconds 700
         Wait 'module-card-Portfolio' 2000
         Expect (@(Agent tasks WEB --all).Count -eq $tasks) 'a task is gone'
