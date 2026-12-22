@@ -25,23 +25,26 @@ public static class NewProjectPage
         create = null;
     }
 
+    private static string? pageLanguage;
+
     public static FrameworkElement Build(MainWindow shell)
     {
         var model = shell.Model;
         if (model.ProjectDraft is not { } draft)
         {
             page = null;
-            return Ui.Unavailable("", "New Project", "Each project gets its own page, colors, and task ids.",
-                Ui.Button("New Project…", model.BeginNewProject, accent: true));
+            return Ui.Unavailable("", L10n.Get("NewProject_Title"), L10n.Get("NewProject_Subtitle"),
+                Ui.Button(L10n.Get("Cmd_NewProject"), model.BeginNewProject, accent: true));
         }
-        if (page is not null && owner == model)
+        if (page is not null && owner == model && pageLanguage == L10n.CurrentTag)
         {
             Update(shell);
             return page;
         }
         owner = model;
+        pageLanguage = L10n.CurrentTag;
 
-        var name = new TextBox { Header = "Name", PlaceholderText = "Project name", Text = draft.Name }.Id("new-project-name");
+        var name = new TextBox { Header = L10n.Get("Common_Name"), PlaceholderText = L10n.Get("NewProject_NamePlaceholder"), Text = draft.Name }.Id("new-project-name");
         name.TextChanged += (_, _) =>
         {
             model.EditDraft(project => project with { Name = name.Text });
@@ -58,7 +61,7 @@ public static class NewProjectPage
         name.KeyDown += HandleKey;
         name.Loaded += (_, _) => name.Focus(FocusState.Programmatic);
 
-        keyBox = new TextBox { Header = "Key (optional)", MaxLength = 5, CharacterCasing = CharacterCasing.Upper }.Id("new-project-key");
+        keyBox = new TextBox { Header = "Key (optional)", MaxLength = 5, CharacterCasing = CharacterCasing.Upper, FlowDirection = FlowDirection.LeftToRight }.Id("new-project-key");
         keyBox.KeyDown += HandleKey;
         keyBox.TextChanged += (sender, _) =>
         {
@@ -75,16 +78,16 @@ public static class NewProjectPage
             HorizontalContentAlignment = HorizontalAlignment.Center,
         }.Id("new-project-icon");
         iconButton.Click += (_, _) => model.IconEditorProjectId = AppModel.DraftId;
-        var theme = Ui.Button("Theme", () => model.ThemeEditorProjectId = AppModel.DraftId, glyph: "").Id("new-project-theme");
+        var theme = Ui.Button(L10n.Get("NewProject_Theme"), () => model.ThemeEditorProjectId = AppModel.DraftId, glyph: "").Id("new-project-theme");
         theme.HorizontalAlignment = HorizontalAlignment.Stretch;
 
-        create = Ui.Button("Create", () => Create(shell), accent: true).Id("new-project-create");
+        create = Ui.Button(L10n.Get("NewProject_Create"), () => Create(shell), accent: true).Id("new-project-create");
         create.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var cancel = Ui.Button("Cancel", model.CancelNewProject).Id("new-project-cancel");
+        var cancel = Ui.Button(L10n.Get("Common_Cancel"), model.CancelNewProject).Id("new-project-cancel");
         cancel.HorizontalAlignment = HorizontalAlignment.Stretch;
 
         var column = Ui.Column(14,
-            Ui.Text("New Project", 20, FontWeights.SemiBold, shell.Sidebar.PrimaryInk),
+            Ui.Text(L10n.Get("NewProject_Title"), 20, FontWeights.SemiBold, shell.Sidebar.PrimaryInk),
             Ui.Text("Only a name is required. You can change these settings later.", 13, null, shell.Sidebar.SecondaryInk, wrap: true),
             name,
             Ui.Column(4, keyBox, keyHint),
@@ -110,8 +113,8 @@ public static class NewProjectPage
         var error = model.DraftKeyError;
         var named = !string.IsNullOrWhiteSpace(draft.Name);
         if (create is not null) create.IsEnabled = named && error is null;
-        keyHint.Text = error ?? (!named && !model.DraftKeyEdited ? "Generated from the project name." : $"First task ID · {key}-1");
-        iconButton.Content = Ui.Row(8, Parts.ProjectIcon(draft, 16, foreground: shell.Sidebar.PrimaryInk), Ui.Text("Icon", brush: shell.Sidebar.PrimaryInk));
+        keyHint.Text = error ?? (!named && !model.DraftKeyEdited ? "Generated from the project name." : $"First task ID · {L10n.Ltr($"{key}-1")}");
+        iconButton.Content = Ui.Row(8, Parts.ProjectIcon(draft, 16, foreground: shell.Sidebar.PrimaryInk), Ui.Text(L10n.Get("NewProject_Icon"), brush: shell.Sidebar.PrimaryInk));
     }
 
     private static void Create(MainWindow shell)
@@ -119,7 +122,7 @@ public static class NewProjectPage
         var model = shell.Model;
         if (model.ProjectDraft is not { } draft || draft.Name.Trim().Length == 0)
         {
-            shell.ShowError("A project needs a name.");
+            shell.ShowError(L10n.Get("Common_ProjectNeedsName"));
             return;
         }
         if (model.CreateDraftProject()) page = null;

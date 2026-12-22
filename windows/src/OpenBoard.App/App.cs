@@ -34,6 +34,7 @@ public sealed class App : Application, IXamlMetadataProvider
         var launch = Program.Launch;
         var launchProfile = Onboarding.InspectBeforeOpen(launch.StorePath, launch.SettingsPath, launch.Seed);
         var settings = launch.LoadSettings();
+        L10n.ApplySetting(settings.String(SettingKey.AppLanguage));
         Accent.Apply(Resources, settings);
         OpenStore(launch, settings, launchProfile);
     }
