@@ -104,17 +104,22 @@ jobs:
           path: artifacts
           if-no-files-found: ignore
   ime:
-    needs: build
-    if: ${{ contains(inputs.only, 'ime') && !cancelled() && needs.build.result != 'failure' }}
+    if: ${{ contains(inputs.only, 'ime') && !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           name: app
-          path: dist/app
-          run-id: ${{ inputs.app_run || github.run_id }}
+          path: dist/main
+          run-id: 51133498899
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: app
+          path: dist/pr130
+          run-id: 51121141258
           github-token: ${{ github.token }}
       - uses: actions/setup-node@v7
         with:
@@ -133,9 +138,13 @@ jobs:
           Set-WinUserLanguageList (New-WinUserLanguageList ja-JP) -Force
           Get-WinUserLanguageList | Out-String | Write-Host
       - name: Check
-        timeout-minutes: 8
+        timeout-minutes: 20
         shell: pwsh
-        run: ./windows/tests/ui/ime.ps1 -App "$PWD/dist/app" -Out "$PWD/artifacts/ime" -WinApp "$env:RUNNER_TEMP/openboard-winapp/node_modules/@microsoft/winappcli/bin/win-x64/winapp.exe"
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          foreach ($name in 'main', 'pr130', 'main', 'pr130') {
+            ./windows/tests/ui/ime.ps1 -App "$PWD/dist/$name" -Out "$PWD/artifacts/ime" -WinApp "$env:RUNNER_TEMP/openboard-winapp/node_modules/@microsoft/winappcli/bin/win-x64/winapp.exe" -Name $name
+          }
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
