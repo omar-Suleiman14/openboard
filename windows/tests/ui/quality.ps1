@@ -361,6 +361,7 @@ foreach ($theme in @('light', 'dark')) {
         Start-Sleep -Milliseconds 800
         $tree = Ui inspect --depth 30
         Expect ($tree -match 'Still unable') 'a failed retry looks like nothing happened'
+        $tree = $tree -replace '\x1b\[[0-9;]*m', ''
         ($tree -split "`n") | Where-Object { $_ -match 'Text "' } | ForEach-Object { Note "screen: $($_.Trim())" }
         # The listing may shorten a long text; its Name property is whole.
         $id = [regex]::Match($tree, '(\S+)\s+Text\s+"OpenBoard can').Groups[1].Value
