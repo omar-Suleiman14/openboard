@@ -107,7 +107,7 @@ jobs:
     needs: build
     if: ${{ contains(inputs.only, 'ime') && !cancelled() && needs.build.result != 'failure' }}
     runs-on: windows-latest
-    timeout-minutes: 28
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -123,11 +123,15 @@ jobs:
         shell: pwsh
         run: npm install --prefix "$env:RUNNER_TEMP/openboard-winapp" @microsoft/winappcli@0.8.0
       - name: Install Japanese input
-        timeout-minutes: 15
+        timeout-minutes: 40
         shell: powershell
         run: |
-          Install-Language ja-JP -ErrorAction Continue | Out-String | Write-Host
+          Get-WindowsCapability -Online -Name 'Language.*ja-JP*' | Format-Table Name, State | Out-String | Write-Host
+          $watch = [Diagnostics.Stopwatch]::StartNew()
+          Add-WindowsCapability -Online -Name 'Language.Basic~~~ja-JP~0.0.1.0' | Out-String | Write-Host
+          Write-Host "took $($watch.Elapsed)"
           Set-WinUserLanguageList (New-WinUserLanguageList ja-JP) -Force
+          Get-WinUserLanguageList | Out-String | Write-Host
       - name: Check
         timeout-minutes: 8
         shell: pwsh
