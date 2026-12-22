@@ -361,7 +361,13 @@ foreach ($theme in @('light', 'dark')) {
         Start-Sleep -Milliseconds 800
         $tree = Ui inspect --depth 30
         Expect ($tree -match 'Still unable') 'a failed retry looks like nothing happened'
-        Expect ($tree -match 'recent backup') 'the hint does not fit a file that is no database'
+        ($tree -split "`n") | Where-Object { $_ -match 'Text "' } | ForEach-Object { Note "screen: $($_.Trim())" }
+        # The listing may shorten a long text; its Name property is whole.
+        $id = [regex]::Match($tree, '(\S+)\s+Text\s+"OpenBoard can').Groups[1].Value
+        Expect ([bool]$id) 'the hint is not on screen'
+        $full = Ui get-property $id --property Name
+        Note "hint: $($full -replace '\s+', ' ')"
+        Expect ($full -match 'recent backup') 'the hint does not fit a file that is no database'
         Get-ChildItem $folder -Filter 'broken.sqlite-*' | Remove-Item -Force
         foreach ($part in '', '-wal') { $from = (Join-Path $folder 'OpenBoard.sqlite') + $part; if (Test-Path $from) { Copy-Item $from ($broken + $part) -Force } }
         Invoke-Ui 'startup-retry'
