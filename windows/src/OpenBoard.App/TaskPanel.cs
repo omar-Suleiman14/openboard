@@ -122,7 +122,7 @@ public sealed class TaskPanel
         kind.SelectionChanged += (_, _) =>
         {
             if (syncing || Model.SelectedTask is not { } task || kind.SelectedItem is not ComboBoxItem { Tag: TaskKind value }) return;
-            Model.Save(task with { Kind = value });
+            Model.Save(task with { Kind = value }, task);
         };
         priority.SelectionChanged += (_, _) =>
         {
@@ -132,13 +132,13 @@ public sealed class TaskPanel
         module.SelectionChanged += (_, _) =>
         {
             if (syncing || Model.SelectedTask is not { } task || module.SelectedItem is not ComboBoxItem item) return;
-            Model.Save(task with { ModuleId = item.Tag as string });
+            Model.Save(task with { ModuleId = item.Tag as string }, task);
         };
         due.DateChanged += (_, _) =>
         {
             if (syncing || Model.SelectedTask is not { } task) return;
             var day = due.Date is { } date ? Day.String(date.DateTime) : null;
-            if (day != task.DueDate) Model.Save(task with { DueDate = day });
+            if (day != task.DueDate) Model.Save(task with { DueDate = day }, task);
         };
         // An icon, like the clear button beside it: the date keeps its room in a narrow panel.
         var today = Ui.IconButton("\uE8D1", "Due today", () => due.Date = new DateTimeOffset(Day.Now().Date), 14)
@@ -552,7 +552,7 @@ public sealed class TaskPanel
             }
         }
         if (notesDirty) edited = edited with { Notes = notes.Text };
-        if (!edited.Same(task)) Model.Save(edited);
+        if (!edited.Same(task)) Model.Save(edited, task);
         if (Model.Tasks.FirstOrDefault(item => item.Id == taskId) is { } current)
         {
             if (savedTitle && current.Title == edited.Title) loadedTitle = title.Text;
