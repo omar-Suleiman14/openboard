@@ -1,5 +1,7 @@
 # One real-Windows check for each of the 15 pull requests. Helpers come from run.ps1.
 param([Parameter(Mandatory)][string]$App, [Parameter(Mandatory)][string]$Out, [string]$WinApp)
+# The narrowest task panel this build allows, from its own code.
+$minPanel = [int]([regex]::Match((Get-Content (Join-Path $PSScriptRoot '../../src/OpenBoard.Core/Settings.cs') -Raw), 'MinWidth = (3\d\d);').Groups[1].Value)
 $source = Get-Content (Join-Path $PSScriptRoot 'run.ps1') -Raw
 $helpers = $source.Substring($source.IndexOf('$ErrorActionPreference'), $source.IndexOf('foreach ($theme in') - $source.IndexOf('$ErrorActionPreference'))
 . ([scriptblock]::Create($helpers))
@@ -171,7 +173,7 @@ foreach ($theme in @('light', 'dark')) {
         $x = [int]((Bounds 'task-panel').x - 8)
         Ui drag "$x,$y" "$($x + 400),$y" --hold-ms 100 --dwell-ms 200 | Out-Null
         Start-Sleep -Milliseconds 600
-        $narrow = Bounds 'task-panel'; Note "narrowest $($narrow.w)"; Expect ([math]::Abs($narrow.w + 24 - 320) -le 2) "narrowest is $($narrow.w)"
+        $narrow = Bounds 'task-panel'; Note "narrowest $($narrow.w), should be $($minPanel - 24)"; Expect ([math]::Abs($narrow.w + 24 - $minPanel) -le 2) "narrowest is $($narrow.w)"
         Shot 'panel-narrow'
         Agent edit WEB-4 --due 2026-12-22 | Out-Null; Start-Sleep -Milliseconds 1500
         $due = Bounds 'panel-due'; $text = Bounds 'DateText'
