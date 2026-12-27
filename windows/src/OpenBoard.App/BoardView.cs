@@ -1473,38 +1473,12 @@ public sealed class BoardView
         }
         HighlightDropTarget(drag, null);
         var items = targetView.Items;
-        var slot = 0;
-        foreach (var child in items.Children.OfType<WorkItemCard>())
-        {
-            if (child.Tag is not string id || id == drag.Task.Id) continue;
-            var bounds = child.TransformToVisual(shell.Overlay).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
-            if (position.Y > bounds.Top + bounds.Height / 2) slot++;
-        }
+        var slot = SlotAt(items, position, drag.Task.Id);
         if (laneId == drag.TargetLane && slot == drag.Slot && placeholder.Parent is not null) return;
         drag.TargetLane = laneId;
         drag.Slot = slot;
         (placeholder.Parent as Panel)?.Children.Remove(placeholder);
-        var index = items.Children.Count;
-        var seen = 0;
-        for (var i = 0; i < items.Children.Count; i++)
-        {
-            var child = items.Children[i];
-            if (child is TextBox) continue;
-            if (child is WorkItemCard { Tag: string id })
-            {
-                if (id == drag.Task.Id) continue;
-                if (seen == slot)
-                {
-                    index = i;
-                    break;
-                }
-                seen++;
-                continue;
-            }
-            index = i;
-            break;
-        }
-        items.Children.Insert(Math.Min(index, items.Children.Count), placeholder);
+        InsertPlaceholder(items, placeholder, slot, drag.Task.Id);
         drag.Card.Visibility = Visibility.Collapsed;
     }
 
@@ -1550,13 +1524,7 @@ public sealed class BoardView
         }
         HighlightDropTarget(drag, null);
         var items = target.Items;
-        var slot = 0;
-        foreach (var child in items.Children.OfType<WorkItemCard>())
-        {
-            if (child.Tag is not string id || id == drag.Task.Id) continue;
-            var bounds = child.TransformToVisual(shell.Overlay).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
-            if (position.Y > bounds.Top + bounds.Height / 2) slot++;
-        }
+        var slot = SlotAt(items, position, drag.Task.Id);
         if (target.Lane.Id == drag.TargetLane && target.Row.Key == drag.TargetSwimlane?.Key && slot == drag.Slot && placeholder.Parent is not null) return;
         RestoreHiddenElements(drag);
         drag.TargetLane = target.Lane.Id;
@@ -1571,14 +1539,35 @@ public sealed class BoardView
             else if (child is WorkItemCard duplicate && !ReferenceEquals(duplicate, drag.Card) && duplicate.Tag is string dupId && dupId == drag.Task.Id)
                 HideForPreview(drag, duplicate);
         }
+        InsertPlaceholder(items, placeholder, slot, drag.Task.Id);
+        drag.Card.Visibility = Visibility.Collapsed;
+    }
+
+    /// The slot a drop at `position` lands in: how many cards, without the dragged one, have their middle above it.
+    private int SlotAt(StackPanel items, Point position, string draggedId)
+    {
+        var slot = 0;
+        foreach (var child in items.Children.OfType<WorkItemCard>())
+        {
+            if (child.Tag is not string id || id == draggedId) continue;
+            var bounds = child.TransformToVisual(shell.Overlay).TransformBounds(new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+            if (position.Y > bounds.Top + bounds.Height / 2) slot++;
+        }
+        return slot;
+    }
+
+    /// Puts the placeholder in front of the card at `slot`, or after the last card. A new task's text field stays on top.
+    private static void InsertPlaceholder(StackPanel items, Border placeholder, int slot, string draggedId)
+    {
         var index = items.Children.Count;
         var seen = 0;
         for (var i = 0; i < items.Children.Count; i++)
         {
             var child = items.Children[i];
+            if (child is TextBox) continue;
             if (child is WorkItemCard { Tag: string id })
             {
-                if (id == drag.Task.Id) continue;
+                if (id == draggedId) continue;
                 if (seen == slot)
                 {
                     index = i;
@@ -1591,7 +1580,6 @@ public sealed class BoardView
             break;
         }
         items.Children.Insert(Math.Min(index, items.Children.Count), placeholder);
-        drag.Card.Visibility = Visibility.Collapsed;
     }
 
     private static void HighlightDropTarget(Drag current, Border? target)

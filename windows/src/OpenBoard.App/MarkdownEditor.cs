@@ -5,12 +5,10 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using OpenBoard.Core;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
-using Windows.Storage.Streams;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Core;
@@ -21,8 +19,6 @@ public sealed class MarkdownEditor
 {
     private const string BodyFont = "Segoe UI Variable Text, Segoe UI";
     private const double BodySize = 14;
-
-    private const long MaxPreviewImageBytes = 20 * 1024 * 1024;
 
     private readonly MainWindow shell;
     private readonly Func<string?> notesTaskId;
@@ -1184,36 +1180,9 @@ public sealed class MarkdownEditor
 
     private static async Task LoadLocalImage(Image image, Border frame, string fullPath, string caption)
     {
-        var bitmap = await LoadImageFromFileAsync(fullPath);
+        var bitmap = await PreviewImage.LoadAsync(fullPath);
         if (bitmap is null) ShowImageCaption(frame, caption);
         else image.Source = bitmap;
-    }
-
-    private static async Task<BitmapImage?> LoadImageFromFileAsync(string fullPath)
-    {
-        try
-        {
-            if (!NoteImages.IsSafeExistingFile(fullPath)) return null;
-            var info = new FileInfo(fullPath);
-            if (info.Length <= 0 || info.Length > MaxPreviewImageBytes) return null;
-            var bytes = await File.ReadAllBytesAsync(fullPath);
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                await writer.FlushAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            var bitmap = new BitmapImage();
-            await bitmap.SetSourceAsync(stream);
-            return bitmap;
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private (int Start, int Index, long Revision)? pressedCheck;
