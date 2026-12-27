@@ -4,12 +4,10 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using OpenBoard.Core;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
-using Windows.Storage.Streams;
 using Windows.System;
 
 namespace OpenBoard.App;
@@ -17,7 +15,6 @@ namespace OpenBoard.App;
 public sealed class TaskPanel
 {
     private static readonly TimeSpan TypingPause = TimeSpan.FromSeconds(2);
-    private const long MaxPreviewImageBytes = 20 * 1024 * 1024;
 
     private readonly MainWindow shell;
     private readonly StackPanel commit = new() { Spacing = 6 };
@@ -980,7 +977,7 @@ public sealed class TaskPanel
 
     private async Task LoadThumbnailAsync(Border thumbBox, string fullPath, int generation)
     {
-        var bitmap = await LoadImageFromFileAsync(fullPath, decodePixelHeight: 64);
+        var bitmap = await PreviewImage.LoadAsync(fullPath, decodePixelHeight: 64);
         if (bitmap is null || generation != attachmentsGeneration) return;
         thumbBox.Child = new Image
         {
@@ -993,39 +990,11 @@ public sealed class TaskPanel
 
     private async Task LoadInlineImageAsync(Image image, Border frame, string fullPath, int generation)
     {
-        var bitmap = await LoadImageFromFileAsync(fullPath);
+        var bitmap = await PreviewImage.LoadAsync(fullPath);
         if (bitmap is null || generation != noteImagesGeneration) return;
         image.Source = bitmap;
         frame.Visibility = Visibility.Visible;
         noteImages.Visibility = Visibility.Visible;
-    }
-
-    private static async Task<BitmapImage?> LoadImageFromFileAsync(string fullPath, int? decodePixelHeight = null)
-    {
-        try
-        {
-            if (!NoteImages.IsSafeExistingFile(fullPath)) return null;
-            var info = new FileInfo(fullPath);
-            if (info.Length <= 0 || info.Length > MaxPreviewImageBytes) return null;
-            var bytes = await File.ReadAllBytesAsync(fullPath);
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
-            {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                await writer.FlushAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            var bitmap = new BitmapImage();
-            if (decodePixelHeight is { } height) bitmap.DecodePixelHeight = height;
-            await bitmap.SetSourceAsync(stream);
-            return bitmap;
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private async void OpenAttachmentAsync(string fullPath)
