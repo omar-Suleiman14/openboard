@@ -44,17 +44,9 @@ language), finds settings, and runs commands.
 - **Window**: ⌘S hides the sidebar and the window buttons with it, and it peeks in from the left
 edge; the sidebar resizes by its edge; the page sits in a frame on the theme (⌥⌘F). Liquid Glass
 on macOS 26, or solid: one setting for the interface, one for cards.
-- **Git commits**: link a local working tree in Project Settings, then enter a commit ID on a
-task. Git supplies its full hash and exact committer timestamp, including timezone. The UI
-shows seven characters; Copy Full Commit ID (⌥⌘C) copies the full hash. The timestamp is
-read-only and right-aligned. The card shows Completed, Committed, and Commit ID with
-matching property-row separators; dates use `dd MMM yyyy HH:mm` in the local timezone.
-Click the ID to copy the full hash; right-click to change it.
-Hide the commit date with ⌥⌘D. Settings > General > Open commits in selects OpenBoard,
-GitHub, or GitNav (requires its commit-link handler). Creation and update timestamps
-remain in History. Agents use
-`openboard repository WEB /path/to/repo` and `--commit-id abc1234` (`--no-commit-id` unlinks).
-JSON export retains resolved commits; repository paths stay local to this machine.
+- **Git commits**: link a local repository in Project Settings, then add a commit ID to a work item.
+Git fills in the full hash and the commit's time; click the short ID to copy the full hash (⌥⌘C), or
+hide the date (⌥⌘D). Settings › General chooses whether commits open in OpenBoard, GitHub, or GitNav.
 - **Archive** work items: off the board and out of search, history kept, back in a click.
 - **Your data**: one SQLite file, export everything or one project as JSON (⇧⌘E, ⌥⌘E), import
 merged or replacing (⇧⌘I), and a daily backup with your attachments.
