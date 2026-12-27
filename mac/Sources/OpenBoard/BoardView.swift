@@ -398,17 +398,7 @@ private struct LaneScrollView<Content: View>: View {
     }
 
     private func scrollVertically(by step: CGFloat) -> Bool {
-        #if TEST_TOOLS
-        if BoardLaneScroll.enabled, let moved = nativeScroll.scroll(by: step) { return moved }
-        #else
-        if let moved = nativeScroll.scroll(by: step) { return moved }
-        #endif
-        guard let geometry = scrollMetrics.geometry else { return false }
-        let limit = max(geometry.contentSize.height - geometry.containerSize.height, 0)
-        let y = min(max(geometry.contentOffset.y + step, 0), limit)
-        guard y != geometry.contentOffset.y else { return false }
-        scrollPosition.scrollTo(y: y)
-        return true
+        nativeScroll.scroll(by: step, metrics: scrollMetrics, position: $scrollPosition)
     }
 }
 
@@ -878,17 +868,7 @@ private struct SwimlanesBoardView: View {
     }
 
     private func scrollVertically(by step: CGFloat) -> Bool {
-        #if TEST_TOOLS
-        if BoardLaneScroll.enabled, let moved = nativeScroll.scroll(by: step) { return moved }
-        #else
-        if let moved = nativeScroll.scroll(by: step) { return moved }
-        #endif
-        guard let geometry = scrollMetrics.geometry else { return false }
-        let limit = max(geometry.contentSize.height - geometry.containerSize.height, 0)
-        let y = min(max(geometry.contentOffset.y + step, 0), limit)
-        guard y != geometry.contentOffset.y else { return false }
-        scrollPosition.scrollTo(y: y)
-        return true
+        nativeScroll.scroll(by: step, metrics: scrollMetrics, position: $scrollPosition)
     }
 }
 

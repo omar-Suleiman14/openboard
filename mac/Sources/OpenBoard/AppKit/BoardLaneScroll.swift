@@ -25,6 +25,21 @@ final class BoardLaneScroll {
         #endif
         return true
     }
+
+    /// Scrolls the native view, or `position` when there is none. Returns whether anything moved.
+    func scroll(by step: CGFloat, metrics: BoardScrollMetrics, position: Binding<ScrollPosition>) -> Bool {
+        #if TEST_TOOLS
+        if Self.enabled, let moved = scroll(by: step) { return moved }
+        #else
+        if let moved = scroll(by: step) { return moved }
+        #endif
+        guard let geometry = metrics.geometry else { return false }
+        let limit = max(geometry.contentSize.height - geometry.containerSize.height, 0)
+        let y = min(max(geometry.contentOffset.y + step, 0), limit)
+        guard y != geometry.contentOffset.y else { return false }
+        position.wrappedValue.scrollTo(y: y)
+        return true
+    }
 }
 
 struct BoardLaneScrollProbe: NSViewRepresentable {
