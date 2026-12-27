@@ -51,13 +51,27 @@ pub(crate) fn resolve(path: &str, id: &str) -> Result<GitCommit, CoreError> {
     }
     let full = run(path, &["rev-parse", "--verify", "--end-of-options", &format!("{id}^{{commit}}")])?;
     // No diff, external diff driver, hook, shell, or network operation is involved.
-    let timestamp = run(path, &["show", "--no-patch", "--no-notes", "--format=%cI", &full, "--"])?;
+    let timestamp = numeric_offset(run(path, &["show", "--no-patch", "--no-notes", "--format=%cI", &full, "--"])?);
     crate::model::validate_commit_metadata(Some(&full), Some(&timestamp))?;
     Ok(GitCommit { id: full, timestamp })
 }
 
+/// Git writes UTC as `Z` since 2.45 and as `+00:00` before. A commit keeps `+00:00`, so its timestamp is
+/// the same on every device, whatever Git is there.
+fn numeric_offset(timestamp: String) -> String {
+    match timestamp.strip_suffix('Z') {
+        Some(utc) => format!("{utc}+00:00"),
+        None => timestamp,
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn test_repository() -> (String, String) {
+    test_repository_at("2026-12-06T12:34:56+05:30")
+}
+
+#[cfg(test)]
+fn test_repository_at(committed: &str) -> (String, String) {
     let path = std::env::temp_dir().join(format!("openboard-git-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&path).unwrap();
     let path = path.to_str().unwrap().to_owned();
@@ -81,7 +95,7 @@ pub(crate) fn test_repository() -> (String, String) {
             "Fixture",
         ])
         .env("GIT_AUTHOR_DATE", "2026-12-05T01:02:03+00:00")
-        .env("GIT_COMMITTER_DATE", "2026-12-06T12:34:56+05:30")
+        .env("GIT_COMMITTER_DATE", committed)
         .output()
         .unwrap();
     assert!(result.status.success());
@@ -118,6 +132,17 @@ mod tests {
         let tree = run(&path, &["rev-parse", "HEAD^{tree}"]).unwrap();
         assert!(resolve(&path, &tree).is_err());
         std::fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn a_commit_in_utc_resolves_to_the_same_time_with_any_git() {
+        let (path, id) = test_repository_at("2026-12-06T12:34:56+00:00");
+        assert_eq!(resolve(&path, &id).unwrap().timestamp, "2026-12-06T12:34:56+00:00");
+        std::fs::remove_dir_all(path).unwrap();
+        // Whatever Git runs this test, both ways it writes UTC, and an offset that stays as it is.
+        for (written, kept) in [("Z", "+00:00"), ("+00:00", "+00:00"), ("-03:30", "-03:30")] {
+            assert_eq!(numeric_offset(format!("2026-12-06T12:34:56{written}")), format!("2026-12-06T12:34:56{kept}"));
+        }
     }
 }
 
