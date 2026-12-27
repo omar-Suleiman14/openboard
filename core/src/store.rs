@@ -1470,7 +1470,6 @@ fn task_key(connection: &Connection, task: &TaskItem) -> String {
         .unwrap_or_else(|_| task.title.clone())
 }
 
-/// Adding `source -> target` creates a cycle iff `source` is already reachable from `target` via `blocks`.
 /// The checks `create_item_link` makes, for a link that comes whole (from another device, or brought
 /// back from History): both tasks here, the kind's target, no copy of it, and no loop of `blocks`.
 pub(crate) fn check_new_link(connection: &Connection, link: &ItemLink) -> Result<(), CoreError> {
@@ -1504,6 +1503,7 @@ pub(crate) fn check_new_link(connection: &Connection, link: &ItemLink) -> Result
     Ok(())
 }
 
+/// Adding `source -> target` creates a cycle iff `source` is already reachable from `target` via `blocks`.
 fn creates_blocks_cycle(connection: &Connection, source: &str, target: &str) -> Result<bool, CoreError> {
     let mut visited = HashSet::new();
     let mut queue = VecDeque::new();
@@ -1569,7 +1569,6 @@ fn record_raw(
     db::record_change_raw(connection, &change, &old_raw, &new_raw)
 }
 
-/// One history entry per field that changed.
 /// How long after a title or notes change the next one to the same field still counts as the same edit.
 const TEXT_EDIT_WINDOW_MS: i64 = 60_000;
 
@@ -1663,6 +1662,7 @@ fn write_task_edit(
     Ok(edited)
 }
 
+/// One history entry per field that changed.
 fn record_edits(connection: &Connection, saved: &TaskItem, edited: &TaskItem, actor: &str) -> Result<(), CoreError> {
     let id = &edited.id;
     if saved.title != edited.title {
