@@ -12,7 +12,7 @@ core (`core/`) sits underneath all three.
 - ❌ — no GUI surface; annotated `CLI` when the core CLI/MCP binary still provides it
 - Cells judge the **GUI**. "The bridge exposes it" is not counted as present — the
   shared-core analysis found several capabilities that every bridge can call but a
-  given GUI never does (e.g. cycles, item links on macOS/Linux).
+  given GUI never does (e.g. cycles).
 
 Method: derived from source (all Swift files in `mac/Sources/OpenBoard/`, all C# under
 `windows/src/`, all Rust under `linux/src/`, plus `core/src/store.rs`, `core/src/ffi.rs`,
@@ -33,9 +33,7 @@ symbol decides it, so "❌ GUI · ✅ CLI" counts as ❌).
 
 Headline gaps:
 
-- **macOS** is the most complete GUI (only one with full connector management, commit details,
-  read-only outside-link chips), but like Linux it has **no internal task links in the
-  GUI** — Windows has them fully, and the core/UniFFI bridge exposes them unused. Board
+- **macOS** is the most complete GUI and the only one with full connector management. Board
   display options (layout, backlog, density, swimlanes, done window, card fields/style)
   are still one global setting; Windows keeps them per project.
 - **Windows** matches macOS on everyday features but is capped by its bridge:
@@ -207,7 +205,7 @@ Headline gaps:
 | Export all data to JSON | ✅ ⇧⌘E | ✅ Ctrl+Shift+E | ✅ Ctrl+Shift+E |
 | Export one project | ✅ Project menu | ✅ Project menu | ✅ Project menu |
 | Import with Merge / Replace All | ✅ mode alert, summary alert | ✅ mode dialog, summary dialog | ✅ confirm dialog (merge default); Replace writes a safety backup first; summary in a generic message dialog |
-| Import older export versions (v1–13) | ✅ same core importer | ✅ | ✅ |
+| Import older export versions (v1–14) | ✅ same core importer | ✅ | ✅ |
 | Automatic daily backup, keep newest 14, Back Up Now | ✅ launch check + Data pane | ✅ hourly timer + Data pane button | ◐ startup/hourly check, keeps 14 (pre-import backups count, and one skips that day's automatic backup); no Back Up Now, no on/off setting |
 | Attached files in backups, brought back on import | ✅ setting in Data pane, on by default; summary alert counts missing files | ✅ setting in Data pane, on by default; summary dialog counts missing files | ✅ checkbox in Settings, on by default; summary counts missing files |
 | Open data file / backups folder in file manager | ✅ "Show in Finder" | ✅ Explorer select/open | ✅ Settings opens the data and Backups folders |
@@ -261,23 +259,24 @@ binary on all three platforms, and the GUIs above simply don't expose them.
   no permission (connectors can never call it).
 - **Store methods present on bridges but unused by GUIs** (non-test call sites):
   - all three: the cycle methods; `search_tasks` (tasks-only search); `create_project` (GUIs use
-    `create_project_from`; macOS calls it only in seed data).
-  - macOS: `set_outside_state`, `disconnect_task`, `outside_link`,
-    `connector_state`, `set_connector_state`; `connect_task` only in connector checks.
-  - Windows, not wrapped in C# (9 of the 65 FFI methods): `save_project_settings`
-    (atomic), `update_task_from`
-    (field-level merge; Windows uses full-object `update_task`), `restore_change`, and the
-    six outside-link and connector-state methods (`outside_link`, `connect_task`, `set_outside_state`, `disconnect_task`, `connector_state`,
-    `set_connector_state`). Wrapped but unused: cycles, `SearchTasks`, `CreateProject`.
-  - Linux: connector state, cycles,
-    `create_project`, `update_task_from`, `restore_change`,
-    `save_project_settings`, `suggest_project_key`, `rename_project`, repository and commit.
-- **FFI gaps:** the dispatch lacks `resolve_commit` (`set_task_commit` resolves on save), and the
-  connector hub (`connector/app.rs`) is UniFFI-only.
+    `create_project_from`; macOS and Windows call it only in seed data); the bundle methods
+    (`export_bundle`, `export_project_bundle`, `import_bundle`); `import_external` (the command's
+    `import-file`); and the outside-link and connector-state methods `outside_link`,
+    `connect_task`, `set_outside_state`, `disconnect_task`, `connector_state`, and
+    `set_connector_state` (macOS calls some of them only in connector checks).
+  - Windows, not wrapped in C# (12 of the 81 FFI methods): the bundle methods, `import_external`,
+    and the six outside-link and connector-state methods above; `save_project_settings` (Windows
+    uses `save_project_labels`); and `update_task` (Windows uses `update_task_preserving_commit`
+    and `update_task_from`). Wrapped but unused: cycles, `SearchTasks`.
+  - Linux: `update_task_from`, `restore_change`, `save_project_settings`,
+    `suggest_project_key`, `rename_project`, `set_module_archived`, repository and commit.
+- **FFI gaps:** the dispatch lacks `resolve_commit` (`set_task_commit` resolves on save),
+  `set_module_archived`, and `move_task_to_swimlane`, and the connector hub (`connector/app.rs`)
+  is UniFFI-only.
 
 ## Appendix B — Windows implementation and checks
 
-- All three apps use [JSON export format 14](core/src/transfer.rs) and can import older exports.
+- All three apps use [JSON export format 15](core/src/transfer.rs) and can import older exports.
 - The window opens at 1320×840 scaled to the display, with an 800×560 minimum.
   It responds to fullscreen changes but has no F11 toggle. Store errors appear in an InfoBar.
 - The sidebar pager switches projects past 30% or on a flick. Folding a section affects
